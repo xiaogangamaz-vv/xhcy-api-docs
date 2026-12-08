@@ -1,0 +1,34 @@
+---
+title: "对话补全"
+sidebarTitle: "对话补全"
+description: "用 POST /chat/completions 发送消息。默认同步返回 JSON，stream 为 true 时改为 SSE。"
+keywords: ["chat completions", "SSE", "messages"]
+icon: "comments"
+---
+
+Chat Completions 适合多轮对话和一次性文本生成。请求发到 `POST https://ai.xhcyai.org/v1/chat/completions`。
+
+## 请求里最少要有什么
+
+| 字段 | 作用 |
+| --- | --- |
+| `model` | 模型广场上的公开模型 ID |
+| `messages` | 按顺序排列的 `system`、`user`、`assistant` 消息 |
+| `stream` | 可选。`true` 时改为 SSE |
+
+`messages[].content` 在当前骨架里是字符串。多模态片段还没有写进规格。
+
+{/* TODO: 补齐多模态 content、工具调用和各模型可选参数。不要写价格。 */}
+
+## 怎么读响应
+
+- `stream` 省略或为 `false`：读 `choices[0].message.content`。
+- `stream` 为 `true`：按事件读 `choices[].delta.content`，直到 `data: [DONE]`。
+
+用量在 `usage`，含义见 [开发者接入](/quickstart/developers) 的「错误与用量」。可复制的 curl、Python 和 Node 示例也在那一页。
+
+## API 参考
+
+[创建对话补全](/api-reference/chat/create-chat-completion)
+
+其他协议入口：[Anthropic Messages](/guides/anthropic-messages)、[Gemini generateContent](/guides/gemini-generate-content)。

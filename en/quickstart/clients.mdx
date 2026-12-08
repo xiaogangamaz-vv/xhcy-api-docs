@@ -1,0 +1,59 @@
+---
+title: "Client setup"
+sidebarTitle: "Clients"
+description: "Paste the XHCY AI base URL and API key into a third-party client, then choose a public model ID from the model plaza."
+keywords: ["client", "API key", "base URL", "model ID"]
+icon: "plug"
+---
+
+<Info>
+  Short English mirror of the Chinese outline. Deep parameter tables are still TODO in both languages.
+</Info>
+
+Use this page when you are not writing code. A third-party client needs three values: base URL, API key, and model ID.
+
+## Setup
+
+<Steps>
+  <Step title="Create an API key">
+    Open the [console](https://ai.xhcyai.org) and create a key. Treat it like a password. Do not send it in chat, screenshots, or a repository.
+  </Step>
+  <Step title="Copy a model ID">
+    Pick a public model on the [model plaza](https://ai.xhcyai.org) and copy its model ID. Examples in these docs say `your-model-id`. Replace that with the ID you copied.
+  </Step>
+  <Step title="Fill in the client">
+    Field labels vary. Look for API Host, Base URL, endpoint, or Server.
+
+    | Client field | Value |
+    | --- | --- |
+    | Base URL / API Host | `https://ai.xhcyai.org/v1` |
+    | API Key | Key from the console |
+    | Model | Public model ID from the plaza |
+  </Step>
+</Steps>
+
+<Warning>
+  If the client appends `/v1` itself, set the base URL to `https://ai.xhcyai.org` so the path does not become `/v1/v1`. If the client asks for a full path, add only the endpoint it names, such as `/chat/completions`.
+</Warning>
+
+## What the client sends
+
+A Chat Completions client usually builds this request for you:
+
+- Method: `POST`
+- URL: `https://ai.xhcyai.org/v1/chat/completions`
+- Header: `Authorization: Bearer <API_KEY>`
+
+Turn on the client's streaming switch only when you want SSE. See [developer setup](/en/quickstart/developers) for the event format.
+
+## If the request fails
+
+1. Check whether `/v1` is missing or doubled.
+2. Check that the API key has no extra spaces.
+3. Check that the model value is an ID from the plaza, not the display name.
+
+If it still fails, keep the client's error text and compare it with the error section on [developer setup](/en/quickstart/developers).
+
+<Check>
+  Next: [chat completions](/en/guides/chat-completions), or hand the same key to someone using [developer setup](/en/quickstart/developers).
+</Check>

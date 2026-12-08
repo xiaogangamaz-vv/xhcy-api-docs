@@ -1,0 +1,38 @@
+---
+title: "Chat completions"
+sidebarTitle: "Chat completions"
+description: "POST /chat/completions returns JSON, or SSE when stream is true."
+keywords: ["chat completions", "SSE", "messages"]
+icon: "comments"
+---
+
+<Info>
+  Short English mirror of the Chinese outline. Deep parameter tables are still TODO in both languages.
+</Info>
+
+Chat completions cover multi-turn conversation and one-shot text. Call `POST https://ai.xhcyai.org/v1/chat/completions`.
+
+## Minimum request
+
+| Field | Role |
+| --- | --- |
+| `model` | Public model ID from the model plaza |
+| `messages` | Ordered `system`, `user`, and `assistant` messages |
+| `stream` | Optional. `true` switches the response to SSE |
+
+In this scaffold, `messages[].content` is a string. Multimodal parts are not in the spec yet.
+
+{/* TODO: Document multimodal content, tool calls, and per-model parameters. Do not add prices. */}
+
+## Read the response
+
+- `stream` omitted or `false`: read `choices[0].message.content`.
+- `stream` `true`: read `choices[].delta.content` until `data: [DONE]`.
+
+`usage` is explained on [developer setup](/en/quickstart/developers). Copyable curl, Python, and Node samples are on that page too.
+
+## API reference
+
+[Create chat completion](/en/api-reference/chat/create-chat-completion)
+
+Other protocol shapes: [Anthropic Messages](/en/guides/anthropic-messages), [Gemini generateContent](/en/guides/gemini-generate-content).

@@ -1,0 +1,26 @@
+---
+title: "嵌入"
+sidebarTitle: "嵌入"
+description: "用 POST /embeddings 把文本换成向量。维度取决于你选择的模型。"
+keywords: ["embeddings", "向量"]
+icon: "cube"
+---
+
+嵌入接口把文本换成浮点向量，供检索和相似度计算使用。请求是同步的：`POST /embeddings`。
+
+## 请求
+
+| 字段 | 作用 |
+| --- | --- |
+| `model` | 模型广场上的嵌入模型 ID |
+| `input` | 一条字符串，或一个字符串数组 |
+
+响应里 `data[].embedding` 是向量，`data[].index` 对应输入顺序。`usage` 只计 token，不含价格。
+
+{/* TODO: 补齐单次条数上限、维度表和截断规则。 */}
+
+## API 参考
+
+[创建嵌入](/api-reference/embeddings/create-embedding)
+
+价格和模型说明在 [模型广场](https://ai.xhcyai.org)。

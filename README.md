@@ -1,55 +1,50 @@
-# Mintlify Starter Kit
+# XHCY AI API docs
 
-Use the starter kit to get your docs deployed and ready to customize.
+Documentation site for the XHCY AI（星火产业）commercial API. The production base URL is `https://ai.xhcyai.org/v1`. The planned public host is `docs.xhcyai.org`.
 
-Click the green **Use this template** button at the top of this repo to copy the Mintlify starter kit. The starter kit contains examples with
+Chinese pages live at the repository root and are the default language. English pages mirror the same filenames under `en/`. Prices stay on the [model plaza](https://ai.xhcyai.org). This repository does not contain DNS records.
 
-- Guide pages
-- Navigation
-- Customizations
-- API reference pages
-- Use of popular components
+The wordmarks at `logo/light.svg` and `logo/dark.svg`, and `favicon.svg`, are placeholders. Replace them with brand files when those assets are ready. Keep the same paths unless you also update `docs.json`.
 
-**[Follow the full quickstart guide](https://starter.mintlify.com/quickstart)**
+## Local preview
 
-## AI-assisted writing
-
-Set up your AI coding tool to work with Mintlify:
+Install the Mintlify CLI, then start the preview from this directory (the directory that contains `docs.json`):
 
 ```bash
-npx skills add https://mintlify.com/docs
-```
-
-This command installs Mintlify's documentation skill for your configured AI tools like Claude Code, Cursor, Windsurf, and others. The skill includes component reference, writing standards, and workflow guidance.
-
-See the guides for [Claude Code](https://www.mintlify.com/docs/guides/claude-code), [Codex](https://www.mintlify.com/docs/guides/codex), [Cursor](https://www.mintlify.com/docs/guides/cursor), and [Devin Desktop](https://www.mintlify.com/docs/guides/devin-desktop) for tool-specific setup.
-
-## Development
-
-Install the [Mintlify CLI](https://www.npmjs.com/package/mint) to preview your documentation changes locally. To install, use the following command:
-
-```
 npm i -g mint
-```
-
-Run the following command at the root of your documentation, where your `docs.json` is located:
-
-```
 mint dev
 ```
 
-View your local preview at `http://localhost:3000`.
+Open `http://localhost:3000`.
 
-## Publishing changes
+Check the config and internal links before you push:
 
-Install our GitHub app from your [dashboard](https://dashboard.mintlify.com/settings/organization/github-app) to propagate changes from your repo to your deployment. Changes are deployed to production automatically after pushing to the default branch.
+```bash
+mint validate
+mint broken-links
+```
 
-## Need help?
+## Layout
 
-### Troubleshooting
+| Path | What it is |
+| --- | --- |
+| `docs.json` | Site name, theme, languages, navbar, playground, navigation |
+| `index.mdx`, `quickstart/`, `guides/` | Chinese guides |
+| `en/` | English pages with the same relative paths |
+| `openapi/openapi.json` | OpenAPI 3.1 scaffold used to generate the API reference |
 
-- If your dev environment isn't running: Run `mint update` to ensure you have the most recent version of the CLI.
-- If a page loads as a 404: Make sure you are running in a folder with a valid `docs.json`.
+API reference URLs use the operation ID. For example, `createChatCompletion` is `/api-reference/chat/create-chat-completion` in Chinese and `/en/api-reference/chat/create-chat-completion` in English. Keep published `operationId` values stable when you replace the scaffold spec. The playground is `simple`: readers can copy examples, and there is no request builder.
 
-### Resources
-- [Mintlify documentation](https://mintlify.com/docs)
+Generated reference pages for both languages come from this one spec, so operation titles are bilingual strings in the spec. Guides are written per language.
+
+## Deploy
+
+Connect the GitHub repository in the Mintlify dashboard and let Git sync publish the default branch. Pushes to that branch update the hosted docs.
+
+Add the custom domain `docs.xhcyai.org` in the Mintlify dashboard when you are ready. Do not add DNS records to this repository. The domain is not live until that dashboard step and the DNS change are done outside this repo.
+
+## What not to document here
+
+- Prices, plans, or pricing tables. Link to `https://ai.xhcyai.org`.
+- Secrets, upstream provider names, or channel routing.
+- The commercial site's existing `/docs` page. This repository is a separate portal.

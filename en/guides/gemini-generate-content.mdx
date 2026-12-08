@@ -1,0 +1,44 @@
+---
+title: "Gemini generateContent"
+sidebarTitle: "generateContent"
+description: "Call POST /models/{model}:generateContent with a Gemini generateContent request."
+keywords: ["generateContent", "Gemini"]
+icon: "star"
+---
+
+<Info>
+  Short English mirror of the Chinese outline. Deep parameter tables are still TODO in both languages.
+</Info>
+
+If your program already builds Gemini `generateContent` requests, call:
+
+```text
+POST https://ai.xhcyai.org/v1/models/{model}:generateContent
+```
+
+Replace `{model}` with a public model ID from the plaza. The ID is in the path, not in the JSON body.
+
+## Request body
+
+`contents` is a list of turns. Each item has `role` and `parts`. This scaffold only describes `parts[].text`.
+
+```json
+{
+  "contents": [
+    {
+      "role": "user",
+      "parts": [{ "text": "Hello" }]
+    }
+  ]
+}
+```
+
+{/* TODO: Document systemInstruction, generation config, safety settings, and multimodal parts. */}
+
+## Read the response
+
+Text is in `candidates[].content.parts[].text`.
+
+## API reference
+
+[generateContent](/en/api-reference/gemini/generate-content)
