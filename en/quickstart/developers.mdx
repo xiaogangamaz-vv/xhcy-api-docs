@@ -130,29 +130,28 @@ To ask for usage on the stream, set `stream_options.include_usage` to `true`. If
 
 ## Errors
 
-Read the HTTP status and the JSON body. A rejected token looks like this:
+Read the HTTP status and the JSON body. A rejected token has no `error.code`. Use `error.message` and the top-level `request_id` to identify the call. `error.message` also includes the request id.
 
 ```json
 {
   "error": {
-    "message": "…",
-    "type": "one_api_error"
+    "message": "…"
   },
   "request_id": "..."
 }
 ```
 
-`error.message` is the validation text and includes a request id. The body also has `request_id`. This shape has no `error.code`.
+The body can also include `error.type`. Branch on the status and `request_id`. Do not branch on the value of `error.type`.
 
-When a relayed call fails, the body does not include another service's error text. `error.type` is `upstream_error`. `error.code` is one of:
+When XHCY cannot complete the call, match `error.code` exactly:
 
 | `error.code` | When |
 | --- | --- |
-| `upstream_request_rejected` | The far side rejected the request (HTTP 400 or 422) |
-| `upstream_authentication_failed` | The far side rejected authentication (HTTP 401 or 403) |
-| `upstream_rate_limited` | The far side rate-limited the call (HTTP 429) |
-| `upstream_unavailable` | The far side returned 5xx |
-| `upstream_error` | Any other relay failure, often HTTP 502 |
+| `upstream_request_rejected` | The service rejected the request (HTTP 400 or 422) |
+| `upstream_authentication_failed` | The service could not authorize the call (HTTP 401 or 403). A missing or invalid API key is the token failure above, and that body has no `error.code` |
+| `upstream_rate_limited` | The service rate-limited the call (HTTP 429) |
+| `upstream_unavailable` | The service is temporarily unavailable (HTTP 5xx) |
+| `upstream_error` | Any other service failure, often HTTP 502 |
 
 When the platform rejects the call itself, use the status and `error.message`. Image, video, and speech handlers also set a stable `error.code`. Those tables are on the capability pages.
 

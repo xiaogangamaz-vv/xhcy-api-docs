@@ -33,7 +33,7 @@ curl https://ai.xhcyai.org/v1/embeddings \
 
 In the response, `data[].embedding` is the vector and `data[].index` matches the input order. `object` is `list`. `data[].object` is `embedding`. `usage` counts tokens and does not contain a price.
 
-The legacy path `POST /v1/engines/{model}/embeddings` still enters the same relay. New calls should use `/v1/embeddings` and put the model ID in the JSON.
+The legacy path `POST /v1/engines/{model}/embeddings` still calls the same embeddings API. New calls should use `/v1/embeddings` and put the model ID in the JSON.
 
 {/* TODO: The public protocol does not state the batch limit, the dimension table, or whether an over-long input is truncated or rejected with 400. Trust the response for this key. */}
 

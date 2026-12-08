@@ -22,12 +22,12 @@ Readers should not have to guess the host, mix this portal up with the commercia
 ## Assumptions
 
 - Voice uses 你, short sentences, and second person. Change this if the brand standard is 您.
-- Customer protocol shapes come from the commercial repo's `web/default/src/helpers/protocols.js` and the public routes in `router/relay.go`. `docs/API.md` in that repo is an admin document and is not the customer contract.
+- The customer contract is `openapi/openapi.json` in this repository. Admin notes in other repositories are not the customer contract.
 - Image generation is synchronous unless the body sets `async` to true. Poll `GET /v1/images/tasks/{task_id}`.
 - Video is async at `POST /v1/video/generations` (singular `video`). Gemini is `POST /v1beta/models/{model}:generateContent` on the site origin.
 - Catalog speech models `speech-2.8-hd` and `speech-2.8-turbo` use `/v1/t2a_v2`, not `/v1/audio/speech`. Recognition ID `Speech-to-Text` uses `/v1/speech_to_text`.
 - API keys are created in the console at `https://ai.xhcyai.org`. Send `Authorization: Bearer` or `x-api-key`. No support email or social accounts were provided, so the footer only links to that host.
 - Logos and the favicon are still the scaffold marks. Replace the files, keep the paths.
 - One OpenAPI file feeds both languages. English guides match the Chinese pages section for section.
-- Do not document prices, vendor or channel names, or the commercial site path `/docs`.
+- Do not document prices, internal systems, or the commercial site path `/docs`.
 - Fields the public protocol page does not name stay as TODO comments. Do not invent them.

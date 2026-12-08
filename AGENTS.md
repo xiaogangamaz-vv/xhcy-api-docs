@@ -43,7 +43,7 @@
 ## Content boundaries
 
 - Do not add pricing tables, plan matrices, or unit prices. Link to `https://ai.xhcyai.org`
-- Do not document secrets, upstream provider names, or channel routing
+- Do not document secrets or internal systems
 - Do not claim the commercial site path `/docs`
 - Examples are copyable only. Keep `api.playground.display` set to `simple`
 - Do not put DNS records for `docs.xhcyai.org` in this repository

@@ -8,3 +8,9 @@ drafts/
 
 # Internal product context, not a docs page
 .mintlify/
+
+# Contributor files. Root markdown is served by URL even when it is
+# not in docs.json navigation. These must not be public docs pages.
+AGENTS.md
+README.md
+LICENSE

@@ -1,7 +1,7 @@
 ---
 title: "图像生成与编辑"
 sidebarTitle: "图像"
-description: "文生图默认同步返回图片。需要避开网关超时时，用 async true 创建任务，再轮询并下载。图生图走参考图或编辑接口。"
+description: "文生图默认同步返回图片。需要改成任务时，用 async true 创建，再轮询并下载。图生图走参考图或编辑接口。"
 keywords: ["图像", "文生图", "图生图", "async", "images"]
 icon: "image"
 ---
@@ -74,7 +74,7 @@ curl https://ai.xhcyai.org/v1/images/edits \
 
 ## 异步：创建、轮询、取结果
 
-生成时间可能超过网关等待时间时，加上 `"async": true`。响应里没有图片：
+生成时间可能超过客户端等待时间时，加上 `"async": true`。响应里没有图片：
 
 ```json
 {
