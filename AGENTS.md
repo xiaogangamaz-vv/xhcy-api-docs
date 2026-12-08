@@ -15,8 +15,10 @@
 - Pages are MDX files with YAML frontmatter
 - Configuration lives in `docs.json`
 - The API reference is generated from `openapi/openapi.json`
-- Production API base URL: `https://ai.xhcyai.org/v1`
-- Planned docs host: `docs.xhcyai.org` (custom domain is configured in the Mintlify dashboard, not with DNS records in this repo)
+- Production API origin: `https://ai.xhcyai.org`
+- OpenAI-compatible base URL: `https://ai.xhcyai.org/v1`
+- Gemini generateContent base path: `https://ai.xhcyai.org/v1beta` (not under `/v1`)
+- Docs host: `https://docs.xhcyai.org` (custom domain is configured in the Mintlify dashboard, not with DNS records in this repo)
 - Use the Mintlify MCP server, `https://mcp.mintlify.com`, to edit content and settings via MCP
 - Use the Mintlify docs MCP server, `https://www.mintlify.com/docs/mcp`, to query information about using Mintlify via MCP
 

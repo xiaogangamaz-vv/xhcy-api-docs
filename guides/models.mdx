@@ -1,26 +1,46 @@
 ---
 title: "列出模型"
 sidebarTitle: "模型列表"
-description: "GET /models 返回当前 API Key 可以调用的模型 ID。价格和介绍在模型广场。"
+description: "GET /v1/models 返回当前 API Key 可以调用的模型 ID。价格和介绍在模型广场。"
 keywords: ["models", "模型 ID"]
 icon: "list"
 ---
 
-给人挑选模型时，打开 [模型广场](https://ai.xhcyai.org)。程序需要 ID 列表时，调用 `GET /models`。
-
-## 响应里有什么
-
-`data[].id` 就是请求里 `model` 要填的值。骨架不返回价格、上下文长度或展示文案，避免文档和广场各写一份目录。
+给人挑选模型时，打开 [模型广场](https://ai.xhcyai.org)。程序需要这把 Key 能调用的 ID 时，调用 `GET /v1/models`。
 
 ```bash
 curl https://ai.xhcyai.org/v1/models \
   -H "Authorization: Bearer $XHCY_API_KEY"
 ```
 
-401 表示 Key 无效。空列表表示这把 Key 当前没有可调用模型，到控制台检查账号状态，而不是在文档里找一份静态清单。
+## 响应
+
+```json
+{
+  "object": "list",
+  "data": [
+    {
+      "id": "your-model-id",
+      "object": "model",
+      "created": 0,
+      "owned_by": "...",
+      "root": "your-model-id",
+      "parent": null
+    }
+  ]
+}
+```
+
+`data[].id` 就是请求里 `model` 要填的值。`owned_by` 是归属字符串，不要拿它做线路判断。这个列表不返回价格、上下文长度或展示文案，避免和广场各写一份目录。
+
+单个模型是 `GET /v1/models/{model}`。
+
+401 表示 Key 无效，形状见 [开发者接入](/quickstart/developers)。空的 `data` 表示这把 Key 当前没有可调用模型。到控制台检查 Key 的模型范围和账号状态，不要在文档里找一份静态清单。
+
+Key 若限制了可用模型，调用列表之外的 ID 会返回 403，`error.message` 会写明这把令牌无权使用该模型。
 
 ## API 参考
 
-[列出模型](/api-reference/models/list-models)
+[列出模型](/api-reference/models/list-models) · [获取模型](/api-reference/models/retrieve-model)
 
-{/* TODO: 若生产列表包含能力标签，再补充哪些字段可以用来过滤图像、视频和嵌入模型。 */}
+{/* TODO: 若列表以后带上图像、视频、嵌入等能力标签，再补充可以用来过滤的字段。当前公开信封没有这些标签。 */}

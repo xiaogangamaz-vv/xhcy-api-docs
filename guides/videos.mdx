@@ -1,44 +1,174 @@
 ---
 title: "视频生成"
 sidebarTitle: "视频"
-description: "视频生成是异步任务：创建任务，轮询状态，读取结果，并区分请求错误和任务失败。"
-keywords: ["视频", "异步", "videos"]
+description: "视频生成是异步任务：POST /v1/video/generations 创建，再查询、下载。同一套任务接口还覆盖再生、画质增强，以及 /api/v3 兼容路径。"
+keywords: ["视频", "异步", "video", "task_id"]
 icon: "video"
 ---
 
-视频生成走 `POST /videos/generations`。创建请求只返回任务，不返回成片。生命周期和图像相同。
+视频不会在创建响应里返回成片。你提交任务，保存 `task_id`，再查询，直到终态，然后从平台地址下载。
+
+```text
+POST https://ai.xhcyai.org/v1/video/generations
+```
+
+路径是 `/v1/video/generations`（video 是单数）。不要写成 `/v1/videos/generations`。
 
 <Note>
-  状态值 `queued`、`processing`、`succeeded`、`failed` 是当前 OpenAPI 骨架的约定。生产规格替换后以新规格为准。
+  终态是 `succeeded`、`failed`、`cancelled`、`timeout`。其他状态表示还在跑，继续查询。建议间隔大约 8 秒，不要并发打同一个任务。
 </Note>
 
-## 生命周期
+## 创建任务
 
-<Steps>
-  <Step title="创建任务">
-    JSON 至少包含 `model` 和 `prompt`。可选 `duration` 表示秒数，模型和上限都还没有写进规格。
+JSON 至少包含 `model`、`content`、`resolution`、`duration`。`content` 里必须有一条 `type: "text"`。未知字段会被 400 拒绝，而不是被忽略。
 
-    保存响应里的 `id`。
+```bash
+curl https://ai.xhcyai.org/v1/video/generations \
+  -H "Authorization: Bearer $XHCY_API_KEY" \
+  -H "Content-Type: application/json" \
+  -d '{
+    "model": "your-model-id",
+    "resolution": "1080P",
+    "duration": 5,
+    "ratio": "16:9",
+    "content": [
+      {"type": "text", "text": "飞船在日出时离开轨道"}
+    ]
+  }'
+```
 
-    [创建视频任务](/api-reference/videos/create-video-generation)
-  </Step>
-  <Step title="轮询状态">
-    `GET /videos/generations/{task_id}`。隔几秒查一次，不要并发打同一个任务。`processing` 表示仍在生成。
+保存响应里的 `task_id`。
 
-    [查询视频任务](/api-reference/videos/get-video-generation)
-  </Step>
-  <Step title="读取结果">
-    `status` 为 `succeeded` 时读取 `result.url`，并尽快下载。
-  </Step>
-  <Step title="处理错误">
-    - HTTP 4xx：请求没有成为任务，或查询不合法。
-    - HTTP 200 且 `status` 为 `failed`：生成失败，读任务上的 `error`。
-    - 停止轮询不等于任务被取消。骨架还没有取消接口。
-  </Step>
-</Steps>
+参考素材是 `content` 里的额外项。`role` 用 `first_frame`、`last_frame`、`reference_image`、`reference_video`、`reference_audio`。图像放在 `image_url.url`，视频放在 `video_url.url`，音频放在 `audio_url.url`。
 
-{/* TODO: 补齐时长、分辨率、参考图、回调、取消和结果保留时间。不要写价格。 */}
+```json
+{
+  "type": "image_url",
+  "role": "first_frame",
+  "image_url": {"url": "https://cdn.example.com/open.jpg"}
+}
+```
+
+这张表是公开模型 ID 的请求约束，不是价格表。Key 能否调用，以 [模型广场](https://ai.xhcyai.org) 为准。
+
+| 公开模型 ID | 分辨率 | 时长（整秒） | 画面与素材 |
+| --- | --- | --- | --- |
+| `MiniMax-H3` | `480P` `768P` `1080P` `2K` | 4–30 | 可选首帧、尾帧或参考图 |
+| `MiniMax-H3-Lite` | `480P` `768P` `1080P` `2K` | 1–15 | 只接受 `reference_image`。`first_frame` 和 `last_frame` 返回 400 |
+| `MiniMax-H3-Manju` | `480P` `768P` `1080P` `2K` | 1–15 | 必须有参考图。不接受参考音频。`ratio` 为 `9:16` 或 `16:9`，默认 `9:16` |
+| `doubao-seedance-2-0` | `480P` `720P` `1080P` `4K` | 4–15 | 参考图最多 9 张，参考视频最多 3 段，参考音频最多 3 段。音频至少要搭配一张参考图或一段参考视频。首尾帧和参考素材互斥。首尾帧模式的 `ratio` 必须是 `adaptive` |
+| `doubao-seedance-2-0-fast`、`doubao-seedance-2-0-mini` | `480P` `720P` | 4–15 | 与 `doubao-seedance-2-0` 同一套字段，分辨率只有这两档 |
+| `magi-2` | 仅 `1080P`，省略时按 `1080P` | 4–30 | `ratio` 不能是 `adaptive` |
+
+`MiniMax-H3-Manju` 还可以带 `style_preset`（整数 1–6，省略为 4）和 `speed`（`1` 或 `2`，省略为 `2`）。`speed` 和该模型上的 `seed` 会被接受，但不会改变成片。对白或漫剧题材不要沿用默认预设 4。`1` 真人文戏，`2` 真人文戏·真实质感，`3` 真人武打戏，`4` 真人武打戏·真实质感，`5` 漫剧文戏，`6` 漫剧武打。题材不清楚时，真人用 `1`，漫剧用 `5`。
+
+`doubao-seedance-2-0` 及其 fast、mini ID 还可以带 `generate_audio`、`watermark`（省略时音频开、水印关）、`return_last_frame`、`priority`（0–9）、`execution_expires_after`（3600–259200 秒）。纯文本请求才可以带 `tools: [{"type":"web_search"}]`。`seed`、`camera_fixed` 会被拒绝。`service_tier` 只接受 `"default"`。
+
+`magi-2` 可以带 `generate_audio`、`watermark`、`enhance_prompt` 和 `seed`（省略或 `-1` 为随机，`0`–`4294967295` 为固定）。它拒绝 `frames`、`framespersecond`、`camera_fixed`、`return_last_frame`、`service_tier`、`callback_url`、`priority`、`tools`，包括显式的 `false` 或 `0`。
+
+## 查询和下载
+
+```bash
+curl "https://ai.xhcyai.org/v1/video/generations/TASK_ID" \
+  -H "Authorization: Bearer $XHCY_API_KEY"
+```
+
+`status` 为 `succeeded` 后，下载：
+
+```bash
+curl -o out.mp4 \
+  "https://ai.xhcyai.org/v1/video/generations/TASK_ID/content" \
+  -H "Authorization: Bearer $XHCY_API_KEY"
+```
+
+请求里设过 `return_last_frame: true` 时，尾帧在 `GET /v1/video/generations/{task_id}/last-frame`。任务 JSON 里若有 `content.url` 或 `content.last_frame_url`，它们指向这两条平台路径。
+
+列出自己的任务：
+
+```bash
+curl "https://ai.xhcyai.org/v1/video/generations?page_num=1&page_size=20" \
+  -H "Authorization: Bearer $XHCY_API_KEY"
+```
+
+取消：
+
+```bash
+curl -X DELETE "https://ai.xhcyai.org/v1/video/generations/TASK_ID" \
+  -H "Authorization: Bearer $XHCY_API_KEY"
+```
+
+停止轮询不等于取消。要停任务就调用 `DELETE`。
+
+失败分两类：
+
+- HTTP 4xx：请求没有成为任务，或查询不合法。视频参数不合法时常见 `invalid_video_request`。额度不足是 403 `insufficient_quota`。
+- HTTP 200 且 `status` 为 `failed`、`cancelled` 或 `timeout`：任务已结束。提交时预留的额度会释放。
+
+{/* TODO: 生成任务 JSON 里失败原因的字段名（error 还是 error_code）没有写在公开示例里。先读整个任务对象，不要只取一个假设的键。 */}
+
+## 再生到 2K
+
+`POST /v1/video/regenerations` 只服务 `MiniMax-H3`。它把一条已经成功的 768P 任务做成 2K，不是通用超分，也不是生成接口上的一个开关。
+
+`resolution` 必须是 `2K`。`duration` 是源视频的整秒长度，不能短于源任务，省略或 `0` 返回 400 `duration_required`。
+
+用这把 Key 在 7 天内成功过的 768P 任务时，传 `source_task_id`。找不到或不属于这把 Key 返回 404 `source_task_not_found`。还没成功返回 400 `source_task_not_ready`。模型或分辨率不对返回 400 `source_task_not_eligible`。超过窗口返回 400 `source_task_expired`。
+
+也可以改传 `content`：恰好一条 `role: "base_video"` 的 `video_url`，再加上当时的生成输入。不要同时传 `source_task_id` 和 `content`。
+
+返回的新 `task_id` 仍用 `GET /v1/video/generations/{task_id}` 查询。
+
+## 同步提示词
+
+`POST /v1/video/context-ir` 只服务 `MiniMax-H3`。调用会一直等到返回 `data.prompt`。它不创建可轮询的视频任务。不要把响应里的 `task_id` 拿去查 `/v1/video/generations`。
+
+`content` 必须有非空文本。`duration` 为 4–30 的整秒。只有文本、没有画面时，`ratio` 必须显式给出，且不能是 `adaptive`。
+
+```bash
+curl https://ai.xhcyai.org/v1/video/context-ir \
+  -H "Authorization: Bearer $XHCY_API_KEY" \
+  -H "Content-Type: application/json" \
+  -d '{
+    "model": "MiniMax-H3",
+    "duration": 5,
+    "ratio": "16:9",
+    "content": [{"type": "text", "text": "黎明时安静的车站"}]
+  }'
+```
+
+## 画质增强
+
+`POST /v1/video/enhance` 提交一条视频，再按任务 ID 查询。`model` 使用广场上的画质增强模型 ID（公开示例里的 ID 是 `Video Super-Resolution`）。
+
+两种输入互斥：
+
+- `source_task_id`：这把 Key 上已经完成的视频任务。平台会为它签发短期地址，你不用再上传。
+- `content`：恰好一条 `role: "base_video"` 的公网 `http` 或 `https` 视频 URL。`data:` URL 会被拒绝。
+
+`duration` 是源视频长度，1–300 秒，用于提交时预留额度。`resolution` 是目标档位：`720P`、`1080P`、`2K`、`4K`。`tool_version` 为 `standard`（默认）或 `professional`。`standard` 还可以带 `scene`：`common`（默认）、`ugc`、`short_series`、`aigc`、`old_film`。`professional` 忽略 `scene`。`bitrate_level` 为 `low`、`medium`（默认）、`high`。`fps` 省略或 `0` 表示保持源帧率，也可以是 15–30。
+
+不接受 `resolution=source`、`resolution_limit`、高于 8 的位深，以及高于 30 的 `fps`。
+
+查询是 `GET /v1/video/enhance/{task_id}`。成功后从 `content.url` 下载，或直接请求 `GET /v1/video/enhance/{task_id}/content`。增强没有取消接口。
+
+参数不支持或当前不能购买时返回 400 `invalid_video_request` 或 `billing_rule_missing`。额度不足是 403 `insufficient_quota`。提交没有被接住时是 502 `upstream_submit_failed`。
+
+## 已有视频 SDK 的另一条路径
+
+如果 SDK 已经在请求 `POST /api/v3/contents/generations/tasks`，把主机改成 `https://ai.xhcyai.org`，JSON 与上面的生成请求相同。创建响应用 `id`，不是 `task_id`。查询、列表、取消和下载分别是：
+
+- `GET /api/v3/contents/generations/tasks/{id}`
+- `GET /api/v3/contents/generations/tasks`
+- `DELETE /api/v3/contents/generations/tasks/{id}`
+- `GET /api/v3/contents/generations/tasks/{id}/content`
+- `GET /api/v3/contents/generations/tasks/{id}/last-frame`
+
+{/* TODO: /api/v3 查询体里除了 id 以外的字段名，公开示例只确认了创建响应里的 id。轮询时先看 HTTP 状态和终态字符串，不要假设与 /v1/video 的每一个键都同名。 */}
 
 ## 价格
 
-视频单价在 [模型广场](https://ai.xhcyai.org)，不在本文档。
+视频价格在 [模型广场](https://ai.xhcyai.org)，不在本文档。
+
+## API 参考
+
+[创建视频](/api-reference/videos/create-video-generation) · [查询视频](/api-reference/videos/get-video-generation) · [下载成片](/api-reference/videos/get-video-generation-content) · [再生](/api-reference/videos/create-video-regeneration) · [提示词](/api-reference/videos/create-video-context-prompt) · [画质增强](/api-reference/videos/create-video-enhancement)

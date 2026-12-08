@@ -1,54 +1,145 @@
 ---
 title: "Image generation and edits"
 sidebarTitle: "Images"
-description: "Image generation and edits are async: create a task, poll it, read the result, and separate request errors from task failures."
-keywords: ["images", "async"]
+description: "Text-to-image returns the image in the same response. Opt in with async true when you need a queued task, then poll and download. Image-to-image uses a reference image or the edits route."
+keywords: ["images", "text-to-image", "image-to-image", "async"]
 icon: "image"
 ---
 
-<Info>
-  Short English mirror of the Chinese outline. Deep parameter tables are still TODO in both languages.
-</Info>
-
-Image generation (`POST /images/generations`) and edits (`POST /images/edits`) do not return the picture in the create response. You receive a task ID, then poll until the task succeeds or fails.
+Image generation has two response shapes. The default is synchronous: `POST /v1/images/generations` returns the image in that response. The call becomes a task only when the body sets `async` to `true`.
 
 <Note>
-  The statuses `queued`, `processing`, `succeeded`, and `failed` belong to the current OpenAPI scaffold. After the production spec replaces `openapi/openapi.json`, follow that spec.
+  Do not treat every image call as async. Omitting `async`, or setting it to `false`, still returns an image. If the async queue is off, `async: true` returns 400 with code `async_generation_disabled`.
 </Note>
 
-## Lifecycle
+`model` and `prompt` are required. Omitting `model` returns 400. An empty `prompt` returns 400 `prompt_missing`. Size, count, reference images, and quality depend on the public model ID. An illegal value returns 400 with one of the codes below. Allowed values are on that model's card in the [model plaza](https://ai.xhcyai.org). This page does not duplicate the size catalog or any prices.
+
+## Text-to-image (synchronous)
+
+```bash
+curl https://ai.xhcyai.org/v1/images/generations \
+  -H "Authorization: Bearer $XHCY_API_KEY" \
+  -H "Content-Type: application/json" \
+  -d '{
+    "model": "your-model-id",
+    "prompt": "A mountain lake at sunrise, digital art",
+    "size": "1024x1024",
+    "n": 1
+  }'
+```
+
+On success, read:
+
+```json
+{
+  "created": 1700000000,
+  "data": [{ "url": "https://ai.xhcyai.org/v1/images/content/..." }]
+}
+```
+
+`data[].url` is a platform link. It points at `GET /v1/images/content/{token}`. The link is the credential. Do not send the API key when you download it, and do not publish the link.
+
+{/* TODO: The public protocol page does not state how long a synchronous image link stays valid. Download it promptly. */}
+
+Some models accept `response_format: "b64_json"`. A model that only accepts `url` returns 400 `response_format_not_supported`.
+
+## Image-to-image
+
+Put the reference in the JSON field `image`. It is one string, or an array of strings. Each string is a public URL or a base64 / data URL. Which models accept a reference, and how many, depends on the model ID. A bad shape returns 400 `image_input_invalid` or `image_count_not_supported`. Some models also accept the alias `images` when `image` is omitted.
+
+```bash
+curl https://ai.xhcyai.org/v1/images/generations \
+  -H "Authorization: Bearer $XHCY_API_KEY" \
+  -H "Content-Type: application/json" \
+  -d '{
+    "model": "your-model-id",
+    "prompt": "Change the scene to dusk",
+    "image": ["https://cdn.example.com/source.png"]
+  }'
+```
+
+`POST /v1/images/edits` is `multipart/form-data` with at least `model`, `prompt`, and an `image` file. Only models that declare edit support accept it. Other models return 501 `api_not_implemented`. For those models, send the reference as JSON `image` on generations. A `mask` on a model that does not support one returns 400 `mask_not_supported`.
+
+```bash
+curl https://ai.xhcyai.org/v1/images/edits \
+  -H "Authorization: Bearer $XHCY_API_KEY" \
+  -F "model=your-model-id" \
+  -F "prompt=Add a hat to the subject" \
+  -F "image=@original.png"
+```
+
+`POST /v1/images/variations` always returns 501. Do not use it for variations.
+
+To continue the same edit, set `return_thought_signature` to `true`, read `data[].thought_signature`, and send that token back as `thought_signature` with the same single base64 reference image. The token is opaque state. It is not a content credential inside the file. It cannot be combined with `async: true`. Any other route returns 400 `thought_signature_not_supported`.
+
+## Async: create, poll, result
+
+When generation may outlive a proxy timeout, add `"async": true`. The response has no image:
+
+```json
+{
+  "task_id": "task_...",
+  "status": "queued",
+  "model": "your-model-id",
+  "created_at": 1700000000,
+  "message": "任务已提交，请使用 task_id 查询结果"
+}
+```
+
+Submitting the identical request again returns the same `task_id` and does not reserve quota again.
 
 <Steps>
   <Step title="Create the task">
-    Generation sends JSON with at least `model` and `prompt`. Edits send `multipart/form-data` with at least `model`, `prompt`, and `image`.
+    Add `"async": true` to the synchronous body. Save `task_id`. Do not read `data[].url`.
 
-    The response is a task. Store `id`. `status` is usually `queued` or `processing`, and `result.url` is not ready.
-
-    [Create image generation](/en/api-reference/images/create-image-generation) · [Create image edit](/en/api-reference/images/create-image-edit)
+    [Create image](/en/api-reference/images/create-image-generation)
   </Step>
   <Step title="Poll">
-    `GET /images/generations/{task_id}`. The scaffold uses this one route for both generation and edits.
+    `GET /v1/images/tasks/{task_id}` with the same Bearer key. Wait a few seconds between calls. Do not poll one task concurrently.
 
-    Wait a few seconds between polls. Do not poll the same task concurrently. `processing` means the task is still running.
+    While it is running, `status` is `queued`, `submitted`, or `processing`. Keep waiting.
 
-    [Get image generation](/en/api-reference/images/get-image-generation)
+    Terminal statuses are `succeeded`, `failed`, `timeout`, and `cancelled`.
+
+    [Get image task](/en/api-reference/images/get-image-generation)
   </Step>
-  <Step title="Read the result">
-    When `status` is `succeeded`, read `result.url` and download promptly. How long the URL stays valid is not in the spec yet.
-  </Step>
-  <Step title="Handle errors">
-    Separate the failure modes:
+  <Step title="Download">
+    When `status` is `succeeded`, `content.url` points at `GET /v1/images/tasks/{task_id}/content`. Send the same API key to download. The bytes come from the platform. The JSON does not hand you a separate external URL.
 
-    - HTTP 4xx: this call did not become a task, or the poll itself was invalid. Read `error.message`.
-    - HTTP 200 with `status` `failed`: the task ran and failed. Read the task `error`.
-    - You stop polling: the task may finish later. The scaffold does not define an expiry.
+    ```bash
+    curl -o out.png \
+      "https://ai.xhcyai.org/v1/images/tasks/TASK_ID/content" \
+      -H "Authorization: Bearer $XHCY_API_KEY"
+    ```
+  </Step>
+  <Step title="Handle failure and cancel">
+    - HTTP 4xx: the call did not become a task, or the query itself is invalid. Read `error.message` and `error.code`.
+    - HTTP 200 with `status` `failed` or `timeout`: the task ended without an image. The reservation is released.
+    - `DELETE /v1/images/tasks/{task_id}` cancels the task. If it is still running, the response is 409. Retry later. A task that is already terminal returns 200 and the current task. You can call it again.
   </Step>
 </Steps>
 
-{/* TODO: Document per-model sizes, counts, reference images, masks, callbacks, and result retention. Do not add prices. */}
+List tasks with `GET /v1/images/tasks`. Filter with the `status` query parameter.
 
-Sizes, counts, and reference images depend on the model. Read that model's notes on the plaza. This page does not list prices.
+{/* TODO: Pagination query names for the image task list are not in the public examples. Do not assume page, limit, or page_num. */}
 
-## Pricing
+## Common 400 codes
 
-Image prices are on the [model plaza](https://ai.xhcyai.org), not in these docs.
+| `error.code` | Meaning |
+| --- | --- |
+| `prompt_missing` | No prompt |
+| `prompt_too_long` | Prompt exceeds that model's limit |
+| `size_not_supported` | `size` is not accepted for this model |
+| `aspect_ratio_not_supported` | `aspect_ratio` is not accepted. Some models only accept `size` and return `aspect_parameter_not_supported` |
+| `image_size_not_supported` | `image_size` is not accepted |
+| `n_not_within_range` | `n` is outside that model's range |
+| `param_not_supported` | This model does not accept the field |
+| `param_value_not_supported` | The field is known, but the value is not |
+| `async_generation_disabled` | The async queue is unavailable |
+| `response_format_not_supported` | `response_format` is not accepted |
+
+`quality`, `background`, `output_format`, `output_compression`, `moderation`, `complexity`, `style`, and `user` are optional. Only some models accept them. Others return `param_not_supported`. Prices are on the [model plaza](https://ai.xhcyai.org), not on this page.
+
+## API reference
+
+[Create image](/en/api-reference/images/create-image-generation) · [Create edit](/en/api-reference/images/create-image-edit) · [Get task](/en/api-reference/images/get-image-generation) · [Download task content](/en/api-reference/images/get-image-task-content)

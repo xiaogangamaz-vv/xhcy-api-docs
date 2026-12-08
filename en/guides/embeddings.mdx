@@ -1,27 +1,41 @@
 ---
 title: "Embeddings"
 sidebarTitle: "Embeddings"
-description: "POST /embeddings turns text into vectors. Dimensions depend on the model."
+description: "Turn text into vectors with POST /v1/embeddings. Use an embedding model ID the key is allowed to call."
 keywords: ["embeddings", "vectors"]
 icon: "cube"
 ---
 
-<Info>
-  Short English mirror of the Chinese outline. Deep parameter tables are still TODO in both languages.
-</Info>
+Embeddings turn text into floating-point vectors for retrieval and similarity. The call is synchronous.
 
-Embeddings turn text into float vectors for retrieval and similarity. The call is synchronous: `POST /embeddings`.
+```text
+POST https://ai.xhcyai.org/v1/embeddings
+```
 
-## Request
+The public protocol does not register a fixed embedding catalog. An ID succeeds only when this key is allowed to call it. Copy the ID from the [model plaza](https://ai.xhcyai.org), or call [list models](/en/guides/models). `your-model-id` below is a placeholder, not a default catalog model.
+
+```bash
+curl https://ai.xhcyai.org/v1/embeddings \
+  -H "Authorization: Bearer $XHCY_API_KEY" \
+  -H "Content-Type: application/json" \
+  -d '{
+    "model": "your-model-id",
+    "input": "Text to embed"
+  }'
+```
 
 | Field | Role |
 | --- | --- |
-| `model` | Embedding model ID from the model plaza |
+| `model` | Embedding model ID from the plaza |
 | `input` | One string, or an array of strings |
+| `encoding_format` | Optional, when the model accepts it |
+| `dimensions` | Optional output size, when the model accepts it |
 
-`data[].embedding` is the vector. `data[].index` matches the input order. `usage` counts tokens and does not include a price.
+In the response, `data[].embedding` is the vector and `data[].index` matches the input order. `object` is `list`. `data[].object` is `embedding`. `usage` counts tokens and does not contain a price.
 
-{/* TODO: Document batch limits, dimensions, and truncation rules. */}
+The legacy path `POST /v1/engines/{model}/embeddings` still enters the same relay. New calls should use `/v1/embeddings` and put the model ID in the JSON.
+
+{/* TODO: The public protocol does not state the batch limit, the dimension table, or whether an over-long input is truncated or rejected with 400. Trust the response for this key. */}
 
 ## API reference
 

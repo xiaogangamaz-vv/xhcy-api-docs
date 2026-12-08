@@ -1,48 +1,174 @@
 ---
 title: "Video generation"
 sidebarTitle: "Video"
-description: "Video generation is async: create a task, poll it, read the result, and separate request errors from task failures."
-keywords: ["video", "async"]
+description: "Video is async. Create with POST /v1/video/generations, then query and download. The same task flow covers regeneration, super-resolution, and the /api/v3 path."
+keywords: ["video", "async", "task_id"]
 icon: "video"
 ---
 
-<Info>
-  Short English mirror of the Chinese outline. Deep parameter tables are still TODO in both languages.
-</Info>
+Video does not return a finished file in the create response. Submit a task, save `task_id`, poll until a terminal status, then download from the platform URL.
 
-Video generation uses `POST /videos/generations`. The create call returns a task, not a finished file. The lifecycle matches images.
+```text
+POST https://ai.xhcyai.org/v1/video/generations
+```
+
+The path uses the singular `video`. Do not call `/v1/videos/generations`.
 
 <Note>
-  The statuses `queued`, `processing`, `succeeded`, and `failed` belong to the current OpenAPI scaffold. After the production spec lands, follow that spec.
+  Terminal statuses are `succeeded`, `failed`, `cancelled`, and `timeout`. Any other status means the job is still running. Wait about 8 seconds between polls. Do not poll one task concurrently.
 </Note>
 
-## Lifecycle
+## Create a task
 
-<Steps>
-  <Step title="Create the task">
-    JSON needs at least `model` and `prompt`. Optional `duration` is seconds. Supported models and limits are not in the scaffold yet.
+The JSON needs `model`, `content`, `resolution`, and `duration`. `content` must include one item with `type: "text"`. Unknown fields are rejected with 400. They are not ignored.
 
-    Store `id` from the response.
+```bash
+curl https://ai.xhcyai.org/v1/video/generations \
+  -H "Authorization: Bearer $XHCY_API_KEY" \
+  -H "Content-Type: application/json" \
+  -d '{
+    "model": "your-model-id",
+    "resolution": "1080P",
+    "duration": 5,
+    "ratio": "16:9",
+    "content": [
+      {"type": "text", "text": "A spaceship leaves orbit at sunrise"}
+    ]
+  }'
+```
 
-    [Create video generation](/en/api-reference/videos/create-video-generation)
-  </Step>
-  <Step title="Poll">
-    `GET /videos/generations/{task_id}`. Wait between polls. Do not poll one task concurrently. `processing` means generation is still running.
+Save `task_id` from the response.
 
-    [Get video generation](/en/api-reference/videos/get-video-generation)
-  </Step>
-  <Step title="Read the result">
-    When `status` is `succeeded`, read `result.url` and download promptly.
-  </Step>
-  <Step title="Handle errors">
-    - HTTP 4xx: the request did not become a task, or the poll was invalid.
-    - HTTP 200 with `status` `failed`: generation failed. Read the task `error`.
-    - Stopping the poll does not cancel the task. The scaffold has no cancel operation.
-  </Step>
-</Steps>
+Reference media is extra `content` items. `role` is `first_frame`, `last_frame`, `reference_image`, `reference_video`, or `reference_audio`. Put images in `image_url.url`, video in `video_url.url`, and audio in `audio_url.url`.
 
-{/* TODO: Document duration, resolution, reference images, callbacks, cancellation, and result retention. Do not add prices. */}
+```json
+{
+  "type": "image_url",
+  "role": "first_frame",
+  "image_url": {"url": "https://cdn.example.com/open.jpg"}
+}
+```
+
+This table is the request contract for public model IDs, not a price list. Whether your key can call an ID is decided on the [model plaza](https://ai.xhcyai.org).
+
+| Public model ID | Resolution | Duration (whole seconds) | Picture and media |
+| --- | --- | --- | --- |
+| `MiniMax-H3` | `480P` `768P` `1080P` `2K` | 4–30 | Optional first frame, last frame, or reference image |
+| `MiniMax-H3-Lite` | `480P` `768P` `1080P` `2K` | 1–15 | `reference_image` only. `first_frame` and `last_frame` return 400 |
+| `MiniMax-H3-Manju` | `480P` `768P` `1080P` `2K` | 1–15 | A reference image is required. Reference audio is refused. `ratio` is `9:16` or `16:9`, default `9:16` |
+| `doubao-seedance-2-0` | `480P` `720P` `1080P` `4K` | 4–15 | Up to 9 reference images, 3 reference videos, and 3 reference audio clips. Audio needs at least one reference image or video. First/last frame and reference media are mutually exclusive. First/last-frame mode requires `ratio` `adaptive` |
+| `doubao-seedance-2-0-fast`, `doubao-seedance-2-0-mini` | `480P` `720P` | 4–15 | Same fields as `doubao-seedance-2-0`, with only these two resolutions |
+| `magi-2` | `1080P` only. Omitting it means `1080P` | 4–30 | `ratio` cannot be `adaptive` |
+
+`MiniMax-H3-Manju` also accepts `style_preset` (integer 1–6, default 4) and `speed` (`1` or `2`, default `2`). `speed` and `seed` on this model are accepted and do not change the video. Do not keep preset 4 for dialogue or comic-drama jobs. `1` live-action dialogue, `2` live-action dialogue with a realistic texture, `3` live-action fight, `4` live-action fight with a realistic texture, `5` comic-drama dialogue, `6` comic-drama fight. When the subject is unclear, use `1` for live action and `5` for comic drama.
+
+`doubao-seedance-2-0` and its fast and mini IDs also accept `generate_audio`, `watermark` (omitted means audio on and watermark off), `return_last_frame`, `priority` (0–9), and `execution_expires_after` (3600–259200 seconds). Only a text-only request may send `tools: [{"type":"web_search"}]`. `seed` and `camera_fixed` are rejected. `service_tier` is accepted only as `"default"`.
+
+`magi-2` accepts `generate_audio`, `watermark`, `enhance_prompt`, and `seed` (omit or `-1` for random, `0`–`4294967295` for a fixed seed). It rejects `frames`, `framespersecond`, `camera_fixed`, `return_last_frame`, `service_tier`, `callback_url`, `priority`, and `tools`, including an explicit `false` or `0`.
+
+## Query and download
+
+```bash
+curl "https://ai.xhcyai.org/v1/video/generations/TASK_ID" \
+  -H "Authorization: Bearer $XHCY_API_KEY"
+```
+
+After `status` is `succeeded`, download:
+
+```bash
+curl -o out.mp4 \
+  "https://ai.xhcyai.org/v1/video/generations/TASK_ID/content" \
+  -H "Authorization: Bearer $XHCY_API_KEY"
+```
+
+If the request set `return_last_frame` to `true`, the tail frame is `GET /v1/video/generations/{task_id}/last-frame`. When the task JSON includes `content.url` or `content.last_frame_url`, those values point at these platform paths.
+
+List your tasks:
+
+```bash
+curl "https://ai.xhcyai.org/v1/video/generations?page_num=1&page_size=20" \
+  -H "Authorization: Bearer $XHCY_API_KEY"
+```
+
+Cancel:
+
+```bash
+curl -X DELETE "https://ai.xhcyai.org/v1/video/generations/TASK_ID" \
+  -H "Authorization: Bearer $XHCY_API_KEY"
+```
+
+Stopping the poll does not cancel the job. Call `DELETE` to stop it.
+
+Failures fall into two groups:
+
+- HTTP 4xx: the call did not become a task, or the query is invalid. Illegal video parameters often use `invalid_video_request`. Insufficient quota is 403 `insufficient_quota`.
+- HTTP 200 with `status` `failed`, `cancelled`, or `timeout`: the task ended. Quota reserved at submit is released.
+
+{/* TODO: The public examples do not name the failure field on a generation task (error versus error_code). Read the whole task object. */}
+
+## Regenerate to 2K
+
+`POST /v1/video/regenerations` accepts only `MiniMax-H3`. It turns a succeeded 768P task into 2K. It is not a general upscaler, and it is not a flag on the generation endpoint.
+
+`resolution` must be `2K`. `duration` is the source length in whole seconds. It must not be shorter than the source task. Omitting it, or sending `0`, returns 400 `duration_required`.
+
+To use a 768P task this key succeeded within 7 days, send `source_task_id`. Unknown or another account returns 404 `source_task_not_found`. Not succeeded returns 400 `source_task_not_ready`. The wrong model or resolution returns 400 `source_task_not_eligible`. Older than the window returns 400 `source_task_expired`.
+
+Or send `content` instead: exactly one `video_url` with `role` `base_video`, plus the original generation inputs. Do not send both `source_task_id` and `content`.
+
+Poll the new `task_id` with `GET /v1/video/generations/{task_id}`.
+
+## Synchronous prompt
+
+`POST /v1/video/context-ir` accepts only `MiniMax-H3`. The call waits and returns `data.prompt`. It does not create a pollable video task. Do not poll a `task_id` from this response on `/v1/video/generations`.
+
+`content` must include non-empty text. `duration` is 4–30 whole seconds. A text-only request must send an explicit `ratio` other than `adaptive`.
+
+```bash
+curl https://ai.xhcyai.org/v1/video/context-ir \
+  -H "Authorization: Bearer $XHCY_API_KEY" \
+  -H "Content-Type: application/json" \
+  -d '{
+    "model": "MiniMax-H3",
+    "duration": 5,
+    "ratio": "16:9",
+    "content": [{"type": "text", "text": "A quiet station at dawn"}]
+  }'
+```
+
+## Super-resolution
+
+`POST /v1/video/enhance` submits one video and you poll it by task id. `model` is the public super-resolution ID from the plaza. The public example uses `Video Super-Resolution`.
+
+The two inputs are mutually exclusive:
+
+- `source_task_id`: a finished video task on this key. The platform signs a short-lived URL for it. You do not upload the file.
+- `content`: exactly one `video_url` with `role` `base_video` and a public `http` or `https` URL. A `data:` URL is rejected.
+
+`duration` is the source length, 1–300 seconds, and is what the submit-time reservation uses. `resolution` is the target tier: `720P`, `1080P`, `2K`, or `4K`. `tool_version` is `standard` (default) or `professional`. `standard` also accepts `scene`: `common` (default), `ugc`, `short_series`, `aigc`, or `old_film`. `professional` ignores `scene`. `bitrate_level` is `low`, `medium` (default), or `high`. Omit `fps`, or send `0`, to keep the source frame rate. `15`–`30` is accepted.
+
+`resolution=source`, `resolution_limit`, bit depth above 8, and `fps` above 30 are rejected.
+
+Poll `GET /v1/video/enhance/{task_id}`. On success, download `content.url` or call `GET /v1/video/enhance/{task_id}/content`. Enhancement has no cancel route.
+
+Unsupported input, or input that is not available to buy, returns 400 `invalid_video_request` or `billing_rule_missing`. Insufficient quota is 403 `insufficient_quota`. A submit that is not accepted is 502 `upstream_submit_failed`.
+
+## An alternate path for an existing video SDK
+
+If the SDK already posts to `POST /api/v3/contents/generations/tasks`, point the host at `https://ai.xhcyai.org`. The JSON is the same generation body. The create response uses `id`, not `task_id`. Query, list, cancel, and download:
+
+- `GET /api/v3/contents/generations/tasks/{id}`
+- `GET /api/v3/contents/generations/tasks`
+- `DELETE /api/v3/contents/generations/tasks/{id}`
+- `GET /api/v3/contents/generations/tasks/{id}/content`
+- `GET /api/v3/contents/generations/tasks/{id}/last-frame`
+
+{/* TODO: Public examples confirm id on the create response. Other field names on the /api/v3 task body are not listed. Poll on HTTP status and the terminal status string, and do not assume every key matches /v1/video. */}
 
 ## Pricing
 
-Video prices are on the [model plaza](https://ai.xhcyai.org), not in these docs.
+Video prices are on the [model plaza](https://ai.xhcyai.org), not on this page.
+
+## API reference
+
+[Create video](/en/api-reference/videos/create-video-generation) · [Get video](/en/api-reference/videos/get-video-generation) · [Download video](/en/api-reference/videos/get-video-generation-content) · [Regenerate](/en/api-reference/videos/create-video-regeneration) · [Context prompt](/en/api-reference/videos/create-video-context-prompt) · [Super-resolution](/en/api-reference/videos/create-video-enhancement)

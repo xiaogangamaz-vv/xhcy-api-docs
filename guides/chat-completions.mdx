@@ -1,34 +1,49 @@
 ---
 title: "对话补全"
 sidebarTitle: "对话补全"
-description: "用 POST /chat/completions 发送消息。默认同步返回 JSON，stream 为 true 时改为 SSE。"
-keywords: ["chat completions", "SSE", "messages"]
+description: "用 POST /v1/chat/completions 发送消息。默认同步返回 JSON，stream 为 true 时改为 SSE。"
+keywords: ["chat completions", "SSE", "messages", "tools"]
 icon: "comments"
 ---
 
-Chat Completions 适合多轮对话和一次性文本生成。请求发到 `POST https://ai.xhcyai.org/v1/chat/completions`。
+Chat Completions 适合多轮对话和一次性文本生成。模型广场上的对话模型都走这个入口。换模型只改 `model`。
 
-## 请求里最少要有什么
+```text
+POST https://ai.xhcyai.org/v1/chat/completions
+```
 
-| 字段 | 作用 |
-| --- | --- |
-| `model` | 模型广场上的公开模型 ID |
-| `messages` | 按顺序排列的 `system`、`user`、`assistant` 消息 |
-| `stream` | 可选。`true` 时改为 SSE |
+可复制的 curl、Python、Node 和 OpenAI SDK 示例在 [开发者接入](/quickstart/developers)。
 
-`messages[].content` 在当前骨架里是字符串。多模态片段还没有写进规格。
+## 请求
 
-{/* TODO: 补齐多模态 content、工具调用和各模型可选参数。不要写价格。 */}
+| 字段 | 是否必填 | 作用 |
+| --- | --- | --- |
+| `model` | 必填 | 模型广场上的公开模型 ID |
+| `messages` | 必填 | 按顺序排列的消息。`role` 用 `system`、`user`、`assistant`、`tool` |
+| `stream` | 可选 | 默认 `false`。`true` 时改为 SSE |
+| `temperature` | 可选 | 采样温度。模型不接受时会被拒绝或忽略，以响应为准 |
+| `max_tokens` | 可选 | 输出 token 上限。也可以传 `max_completion_tokens` |
+| `tools` | 可选 | 模型支持工具调用时使用。配合 `tool_choice` |
+| `thinking` | 可选 | 模型支持思考时使用。`type` 为 `enabled`，并给出 `budget_tokens` |
+| `response_format` | 可选 | 例如 `{"type":"json_object"}`。模型不支持时请求会失败 |
+| `stream_options.include_usage` | 可选 | 为 `true` 时，请求在流的末尾附带 `usage` |
+
+`messages[].content` 可以是字符串。模型支持图像时，也可以是片段数组，例如 `{"type":"text","text":"..."}` 或带图像的 `image_url`。不支持的模型会拒绝这次请求。
+
+同一批对话模型还可以用 [Anthropic Messages](/guides/anthropic-messages) 和 [Gemini generateContent](/guides/gemini-generate-content)。模型 ID 不变。
+
+`POST /v1/completions` 仍接受旧的 `prompt` 补全。新接入用 Chat Completions。`POST /v1/moderations` 接受 `input`；省略 `model` 时按 `text-moderation-stable` 处理。这两条不是模型广场的主路径。
+
+{/* TODO: OpenAI Responses API（POST /v1/responses）还没有接到中继，不要按该路径接入。 */}
 
 ## 怎么读响应
 
-- `stream` 省略或为 `false`：读 `choices[0].message.content`。
+- `stream` 省略或为 `false`：读 `choices[0].message.content`。结束原因在 `finish_reason`。
 - `stream` 为 `true`：按事件读 `choices[].delta.content`，直到 `data: [DONE]`。
+- 工具调用在 `message.tool_calls` 或流式 `delta.tool_calls`。模型没有发起调用时，这些字段不出现。
 
-用量在 `usage`，含义见 [开发者接入](/quickstart/developers) 的「错误与用量」。可复制的 curl、Python 和 Node 示例也在那一页。
+用量在 `usage`。含义、错误码和额度预留见 [开发者接入](/quickstart/developers)。
 
 ## API 参考
 
 [创建对话补全](/api-reference/chat/create-chat-completion)
-
-其他协议入口：[Anthropic Messages](/guides/anthropic-messages)、[Gemini generateContent](/guides/gemini-generate-content)。

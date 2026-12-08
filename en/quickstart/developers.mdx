@@ -2,15 +2,11 @@
 title: "Developer setup"
 sidebarTitle: "Developers"
 description: "Call https://ai.xhcyai.org/v1 with a Bearer API key. Copy the chat examples, then handle SSE, errors, and usage fields."
-keywords: ["curl", "Python", "Node.js", "SSE", "API key"]
+keywords: ["curl", "Python", "Node.js", "OpenAI SDK", "SSE", "API key"]
 icon: "terminal"
 ---
 
-<Info>
-  Short English mirror of the Chinese outline. Deep parameter tables are still TODO in both languages.
-</Info>
-
-Point your client at `https://ai.xhcyai.org/v1`. Authenticate with a Bearer API key. Replace `your-model-id` with a public ID from the [model plaza](https://ai.xhcyai.org).
+Point an OpenAI-compatible client at `https://ai.xhcyai.org/v1`. Authenticate with an API key from the console. Replace `your-model-id` with a public ID from the [model plaza](https://ai.xhcyai.org).
 
 <Note>
   Examples are copyable. API reference pages use a simple playground, so there is no request builder.
@@ -20,17 +16,19 @@ Point your client at `https://ai.xhcyai.org/v1`. Authenticate with a Bearer API 
 
 <Steps>
   <Step title="Store the API key">
-    Create a key in the [console](https://ai.xhcyai.org) and put it in the environment. Do not commit it.
+    Create one key per project in the [console](https://ai.xhcyai.org) and put it in the environment. Do not commit it.
 
     ```bash
     export XHCY_API_KEY="your-api-key"
     ```
   </Step>
   <Step title="Use the official base URL">
-    Relative paths hang off `https://ai.xhcyai.org/v1`. Chat completions are `POST /chat/completions`.
+    Chat completions, images, embeddings, and OpenAI-shaped audio hang off `https://ai.xhcyai.org/v1`.
+
+    Gemini is on the site origin: `https://ai.xhcyai.org/v1beta/models/{model}:generateContent`. Do not append `/v1beta` after `/v1`.
   </Step>
   <Step title="Pick a model">
-    Set `model` to a public plaza ID. For a programmatic list, see [list models](/en/guides/models).
+    Set `model` to a public plaza ID. For a programmatic list, see [list models](/en/guides/models). If the key cannot use that model, the API returns 403.
   </Step>
 </Steps>
 
@@ -44,7 +42,7 @@ curl https://ai.xhcyai.org/v1/chat/completions \
   -H "Content-Type: application/json" \
   -d '{
     "model": "your-model-id",
-    "messages": [{"role": "user", "content": "用一句话介绍你自己"}]
+    "messages": [{"role": "user", "content": "Say hello in one sentence."}]
   }'
 ```
 
@@ -57,9 +55,9 @@ response = requests.post(
     headers={"Authorization": f"Bearer {os.environ['XHCY_API_KEY']}"},
     json={
         "model": "your-model-id",
-        "messages": [{"role": "user", "content": "用一句话介绍你自己"}],
+        "messages": [{"role": "user", "content": "Say hello in one sentence."}],
     },
-    timeout=60,
+    timeout=120,
 )
 response.raise_for_status()
 print(response.json()["choices"][0]["message"]["content"])
@@ -74,7 +72,7 @@ const response = await fetch("https://ai.xhcyai.org/v1/chat/completions", {
   },
   body: JSON.stringify({
     model: "your-model-id",
-    messages: [{ role: "user", content: "用一句话介绍你自己" }],
+    messages: [{ role: "user", content: "Say hello in one sentence." }],
   }),
 });
 
@@ -86,13 +84,32 @@ const data = await response.json();
 console.log(data.choices[0].message.content);
 ```
 
+```python OpenAI SDK
+import os
+from openai import OpenAI
+
+client = OpenAI(
+    base_url="https://ai.xhcyai.org/v1",
+    api_key=os.environ["XHCY_API_KEY"],
+)
+completion = client.chat.completions.create(
+    model="your-model-id",
+    messages=[{"role": "user", "content": "Say hello in one sentence."}],
+)
+print(completion.choices[0].message.content)
+```
+
 </CodeGroup>
 
-Install `requests` for the Python sample (`pip install requests`). The Node sample needs Node.js 18 or newer. On success, read `choices[0].message.content`. Field details are on [create chat completion](/en/api-reference/chat/create-chat-completion).
+The Python sample needs `requests` (`pip install requests`). The OpenAI SDK sample needs `pip install openai`. The Node sample needs Node.js 18 or newer.
+
+On success, read `choices[0].message.content`. Field details are on [create chat completion](/en/api-reference/chat/create-chat-completion).
+
+The same key works in `Authorization: Bearer` or `x-api-key`. OpenAI-compatible clients use Bearer. Official Anthropic clients use `x-api-key`. See [Messages](/en/guides/anthropic-messages).
 
 ## Streaming
 
-Set `stream` to `true`. The response `Content-Type` is `text/event-stream`, not one JSON document. Disable buffering.
+Set `stream` to `true`. The `Content-Type` is `text/event-stream`. Use a client that can read a stream, and disable buffering.
 
 ```bash
 curl -N https://ai.xhcyai.org/v1/chat/completions \
@@ -101,48 +118,72 @@ curl -N https://ai.xhcyai.org/v1/chat/completions \
   -d '{
     "model": "your-model-id",
     "stream": true,
-    "messages": [{"role": "user", "content": "你好"}]
+    "messages": [{"role": "user", "content": "Hello"}]
   }'
 ```
 
-Each event looks like `data: { ... }`. Incremental text is in `choices[].delta.content`. The stream ends with a line `data: [DONE]`. Parse events as they arrive.
+Each event looks like `data: { ... }`. Incremental text is in `choices[].delta.content`. The stream ends with a line `data: [DONE]`. Do not wait for the whole body before you parse.
 
-{/* TODO: Add reconnect and delta-assembly samples per language. */}
+To ask for usage on the stream, set `stream_options.include_usage` to `true`. If the model does not return usage, the last event can omit `usage`.
 
-## Errors and usage
+{/* TODO: The public protocol does not define a cursor for resuming a dropped SSE stream. Treat a broken stream as not resumable. */}
 
-A failed request returns an HTTP status and a JSON object:
+## Errors
+
+Read the HTTP status and the JSON body. A rejected token looks like this:
 
 ```json
 {
   "error": {
-    "message": "Invalid API key",
-    "type": "authentication_error",
-    "code": "invalid_api_key"
-  }
+    "message": "…",
+    "type": "one_api_error"
+  },
+  "request_id": "..."
 }
 ```
 
-The full `type` and `code` catalog is not locked yet. Handle the status first:
+`error.message` is the validation text and includes a request id. The body also has `request_id`. This shape has no `error.code`.
+
+When a relayed call fails, the body does not include another service's error text. `error.type` is `upstream_error`. `error.code` is one of:
+
+| `error.code` | When |
+| --- | --- |
+| `upstream_request_rejected` | The far side rejected the request (HTTP 400 or 422) |
+| `upstream_authentication_failed` | The far side rejected authentication (HTTP 401 or 403) |
+| `upstream_rate_limited` | The far side rate-limited the call (HTTP 429) |
+| `upstream_unavailable` | The far side returned 5xx |
+| `upstream_error` | Any other relay failure, often HTTP 502 |
+
+When the platform rejects the call itself, use the status and `error.message`. Image, video, and speech handlers also set a stable `error.code`. Those tables are on the capability pages.
 
 | Status | What you do |
 | --- | --- |
-| 401 | Check the console key and the `Authorization: Bearer` header |
-| 400 | Check the JSON, required fields, and `model` |
-| 404 | Check the path and the model ID |
-| 429 | Slow down, then retry |
+| 401 | The key is missing or invalid. Check `Authorization: Bearer` or `x-api-key`, and that the value came from the console |
+| 400 | The JSON, a required field, or `model` is invalid. Image generation without `model` is 400 |
+| 403 | The key cannot use this model, quota is insufficient (`insufficient_quota`), the account is unavailable, or the key is limited to a subnet |
+| 404 | The path is wrong, or the task does not belong to this key |
+| 409 | An image task is still running, so cancel was refused. Call `DELETE` again later |
+| 429 | Slow down and retry |
+| 501 | This path or this model is not implemented. `POST /v1/images/variations` is always 501 |
 | 5xx | Retry later. Do not immediately replay the same batch in parallel |
 
-A successful chat response may include `usage`:
+## Usage
+
+A successful chat response can include `usage`. These are token counts, not prices. Prices are on the [model plaza](https://ai.xhcyai.org).
 
 | Field | Meaning |
 | --- | --- |
 | `usage.prompt_tokens` | Input tokens |
 | `usage.completion_tokens` | Output tokens |
-| `usage.total_tokens` | Sum of the two |
+| `usage.total_tokens` | Sum |
+| `usage.prompt_tokens_details.cached_tokens` | Cache-read tokens, when the object is present |
+| `usage.prompt_tokens_details.cached_creation_tokens` | Cache-write tokens |
+| `usage.completion_tokens_details.reasoning_tokens` | Reasoning tokens |
 
-These are counters, not prices. Prices and purchasable models are on the [model plaza](https://ai.xhcyai.org).
+{/* TODO: Confirm against a live response whether prompt_tokens already excludes cached_tokens. Do not reconcile from this page alone. */}
+
+Async image and video jobs reserve quota at submit and settle it when the task reaches a terminal status. `failed`, `cancelled`, and `timeout` release that reservation. Submitting the identical async image request again returns the same `task_id` and does not reserve twice. Quota history is in the console, not in these docs.
 
 <Check>
-  Image and video calls are not this synchronous response. Follow [create, poll, result](/en/guides/images).
+  Images are synchronous unless you opt in. Video always creates a task first. See [images](/en/guides/images) and [videos](/en/guides/videos).
 </Check>

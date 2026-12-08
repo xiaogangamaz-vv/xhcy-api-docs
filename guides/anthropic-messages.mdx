@@ -1,29 +1,51 @@
 ---
 title: "Anthropic Messages"
 sidebarTitle: "Messages"
-description: "用 Anthropic Messages 兼容的请求形状调用 POST /messages。模型 ID 仍来自模型广场。"
-keywords: ["messages", "Anthropic"]
+description: "用 Anthropic Messages 兼容的请求调用 POST /v1/messages。模型 ID 仍来自模型广场。"
+keywords: ["messages", "Anthropic", "x-api-key"]
 icon: "message"
 ---
 
-当你的程序已经按 Anthropic Messages 组请求时，把 Base URL 换成 `https://ai.xhcyai.org/v1`，调用 `POST /messages`。
+程序已经按 Anthropic Messages 组请求时，把站点设为 `https://ai.xhcyai.org`，调用 `POST /v1/messages`。官方 SDK 会自己在 Base URL 后面接 `/v1/messages`，所以 Base URL 不要再写 `/v1`。
+
+```bash
+curl https://ai.xhcyai.org/v1/messages \
+  -H "Content-Type: application/json" \
+  -H "x-api-key: $XHCY_API_KEY" \
+  -H "anthropic-version: 2023-06-01" \
+  -d '{
+    "model": "your-model-id",
+    "max_tokens": 1024,
+    "messages": [{"role": "user", "content": "你好"}]
+  }'
+```
+
+`Authorization: Bearer` 同样可用。`model` 填模型广场上的公开对话模型 ID，不是协议里的默认名字。Key 没有这个模型时，请求在转发前就被拒绝。
 
 ## 和对话补全的差别
 
 | | Chat Completions | Messages |
 | --- | --- | --- |
-| 路径 | `POST /chat/completions` | `POST /messages` |
-| 系统提示 | `messages` 里的 `system` 角色 | 顶层 `system` 字段 |
+| 路径 | `POST /v1/chat/completions` | `POST /v1/messages` |
+| 系统提示 | `messages` 里的 `system` 角色 | 顶层 `system`，字符串或文本块数组 |
 | 必填 | `model`、`messages` | `model`、`max_tokens`、`messages` |
-| 用量字段 | `usage.prompt_tokens` | `usage.input_tokens` |
+| 用量 | `usage.prompt_tokens` | `usage.input_tokens` 与 `usage.output_tokens` |
 
-`model` 仍然填模型广场上的公开模型 ID，不是协议默认名。
+## 请求字段
 
-{/* TODO: 补齐 content blocks、工具调用和流式事件名。 */}
+| 字段 | 是否必填 | 作用 |
+| --- | --- | --- |
+| `model` | 必填 | 与 Chat Completions 相同的公开模型 ID |
+| `max_tokens` | 必填 | 最大生成 token 数 |
+| `messages` | 必填 | `content` 是字符串，或 `text`、`image`、`tool_use`、`tool_result` 块的数组 |
+| `system` | 可选 | 字符串，或文本块数组 |
+| `thinking` | 可选 | `{"type":"enabled","budget_tokens":128}`。需要时再加请求头 `anthropic-beta` |
+| `tools` | 可选 | `name`、`description`、`input_schema`。`tool_choice.type` 为 `auto`、`any`、`none` 或 `tool` |
+| `stream` | 可选 | 默认 `false`。`true` 时返回 Anthropic SSE 事件 |
 
 ## 响应里读什么
 
-文本在 `content[].text`。结束原因在 `stop_reason`。当前骨架把 `content` 描述为文本块数组。
+文本在 `content[].text`。结束原因在 `stop_reason`。流式事件名与 Anthropic Messages 一致，直到连接结束。令牌和转发错误的形状见 [开发者接入](/quickstart/developers)。
 
 ## API 参考
 
