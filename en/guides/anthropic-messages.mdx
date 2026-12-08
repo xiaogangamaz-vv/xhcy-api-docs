@@ -1,33 +1,51 @@
 ---
 title: "Anthropic Messages"
 sidebarTitle: "Messages"
-description: "Call POST /messages with an Anthropic Messages request. Model IDs still come from the model plaza."
-keywords: ["messages", "Anthropic"]
+description: "Call POST /v1/messages with an Anthropic Messages request. The model ID still comes from the model plaza."
+keywords: ["messages", "Anthropic", "x-api-key"]
 icon: "message"
 ---
 
-<Info>
-  Short English mirror of the Chinese outline. Deep parameter tables are still TODO in both languages.
-</Info>
+When your program already builds Anthropic Messages requests, set the site to `https://ai.xhcyai.org` and call `POST /v1/messages`. The official SDK appends `/v1/messages` to the base URL, so do not include `/v1` in the base URL.
 
-If your program already builds Anthropic Messages requests, point the base URL at `https://ai.xhcyai.org/v1` and call `POST /messages`.
+```bash
+curl https://ai.xhcyai.org/v1/messages \
+  -H "Content-Type: application/json" \
+  -H "x-api-key: $XHCY_API_KEY" \
+  -H "anthropic-version: 2023-06-01" \
+  -d '{
+    "model": "your-model-id",
+    "max_tokens": 1024,
+    "messages": [{"role": "user", "content": "Hello"}]
+  }'
+```
 
-## How it differs from chat completions
+`Authorization: Bearer` works too. `model` is a public chat model ID from the plaza, not a protocol default name. If the key does not have that model, the request is rejected before it is relayed.
 
-| | Chat completions | Messages |
+## How this differs from chat completions
+
+| | Chat Completions | Messages |
 | --- | --- | --- |
-| Path | `POST /chat/completions` | `POST /messages` |
-| System prompt | `system` role inside `messages` | Top-level `system` field |
+| Path | `POST /v1/chat/completions` | `POST /v1/messages` |
+| System prompt | A `system` message | Top-level `system`, a string or an array of text blocks |
 | Required | `model`, `messages` | `model`, `max_tokens`, `messages` |
-| Usage | `usage.prompt_tokens` | `usage.input_tokens` |
+| Usage | `usage.prompt_tokens` | `usage.input_tokens` and `usage.output_tokens` |
 
-`model` is still a public ID from the model plaza, not a protocol default name.
+## Request fields
 
-{/* TODO: Document content blocks, tool calls, and streaming event names. */}
+| Field | Required | Role |
+| --- | --- | --- |
+| `model` | Required | The same public model ID you use on Chat Completions |
+| `max_tokens` | Required | Maximum generated tokens |
+| `messages` | Required | `content` is a string, or an array of `text`, `image`, `tool_use`, and `tool_result` blocks |
+| `system` | Optional | A string, or an array of text blocks |
+| `thinking` | Optional | `{"type":"enabled","budget_tokens":128}`. Add the `anthropic-beta` header when you need it |
+| `tools` | Optional | `name`, `description`, and `input_schema`. `tool_choice.type` is `auto`, `any`, `none`, or `tool` |
+| `stream` | Optional | Defaults to `false`. `true` returns Anthropic SSE events |
 
 ## Read the response
 
-Text is in `content[].text`. The stop reason is `stop_reason`. This scaffold describes `content` as an array of text blocks.
+Text is in `content[].text`. The stop reason is `stop_reason`. Streaming event names follow Anthropic Messages until the connection ends. Token and relay error shapes are on [developer setup](/en/quickstart/developers).
 
 ## API reference
 

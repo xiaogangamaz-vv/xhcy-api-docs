@@ -1,6 +1,6 @@
 # XHCY AI API docs
 
-Documentation site for the XHCY AI（星火产业）commercial API. The production base URL is `https://ai.xhcyai.org/v1`. The planned public host is `docs.xhcyai.org`.
+Documentation site for the XHCY AI（星火产业）commercial API. The production origin is `https://ai.xhcyai.org`. OpenAI-compatible routes use `https://ai.xhcyai.org/v1`. Gemini `generateContent` uses `https://ai.xhcyai.org/v1beta`. The public docs host is `https://docs.xhcyai.org`.
 
 Chinese pages live at the repository root and are the default language. English pages mirror the same filenames under `en/`. Prices stay on the [model plaza](https://ai.xhcyai.org). This repository does not contain DNS records.
 
@@ -31,17 +31,17 @@ mint broken-links
 | `docs.json` | Site name, theme, languages, navbar, playground, navigation |
 | `index.mdx`, `quickstart/`, `guides/` | Chinese guides |
 | `en/` | English pages with the same relative paths |
-| `openapi/openapi.json` | OpenAPI 3.1 scaffold used to generate the API reference |
+| `openapi/openapi.json` | OpenAPI 3.1 public API reference |
 
-API reference URLs use the operation ID. For example, `createChatCompletion` is `/api-reference/chat/create-chat-completion` in Chinese and `/en/api-reference/chat/create-chat-completion` in English. Keep published `operationId` values stable when you replace the scaffold spec. The playground is `simple`: readers can copy examples, and there is no request builder.
+API reference URLs use the operation ID. For example, `createChatCompletion` is `/api-reference/chat/create-chat-completion` in Chinese and `/en/api-reference/chat/create-chat-completion` in English. Keep published `operationId` values stable. The playground is `simple`: readers can copy examples, and there is no request builder.
 
-Generated reference pages for both languages come from this one spec, so operation titles are bilingual strings in the spec. Guides are written per language.
+Generated reference pages for both languages come from this one spec, so operation titles are bilingual strings in the spec. Guides are written per language. The server URL in the spec is the site origin, because Gemini lives at `/v1beta` and the video SDK path lives at `/api/v3`.
 
 ## Deploy
 
 Connect the GitHub repository in the Mintlify dashboard and let Git sync publish the default branch. Pushes to that branch update the hosted docs.
 
-Add the custom domain `docs.xhcyai.org` in the Mintlify dashboard when you are ready. Do not add DNS records to this repository. The domain is not live until that dashboard step and the DNS change are done outside this repo.
+The custom domain `docs.xhcyai.org` is attached in the Mintlify dashboard. Do not add DNS records to this repository.
 
 ## What not to document here
 

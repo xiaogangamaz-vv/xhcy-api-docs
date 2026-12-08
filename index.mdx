@@ -1,53 +1,55 @@
 ---
 title: "XHCY AI API"
 sidebarTitle: "概览"
-description: "一站式企业接口聚合模型站。用统一的 Base URL 调用对话、图像、视频、嵌入和音频。"
+description: "一站式企业接口聚合模型站。用控制台的 API Key 和模型广场上的公开模型 ID 调用对话、图像、视频、嵌入和音频。"
 keywords: ["XHCY AI", "星火产业", "API", "Base URL", "模型广场"]
 icon: "star"
 ---
 
-XHCY AI（星火产业）把多种模型放在同一个商业接口后面。你只对接一个 Base URL，再用模型广场上的公开模型 ID 选择能力。
+XHCY AI（星火产业）是一站式企业接口聚合模型站。你用一把 API Key 和一个公开模型 ID，调用对话、图像、视频、嵌入和音频。
 
 <Note>
-  生产 Base URL 是 `https://ai.xhcyai.org/v1`。请求头使用 `Authorization: Bearer <API_KEY>`。API Key 在 [控制台](https://ai.xhcyai.org) 创建。
+  OpenAI 兼容接口的生产 Base URL 是 `https://ai.xhcyai.org/v1`。请求头使用 `Authorization: Bearer <API_KEY>`。API Key 在 [控制台](https://ai.xhcyai.org) 创建。公开模型 ID 从 [模型广场](https://ai.xhcyai.org) 复制。
 </Note>
 
-## 从这里进入
+文档站在 `https://docs.xhcyai.org`。控制台、模型广场和余额都在 `https://ai.xhcyai.org`。
 
-两条路径覆盖不同读者。能力说明和 API 参考是共用的。
+## 从这里进入
 
 <Columns cols={2}>
   <Card title="客户端接入" icon="plug" href="/quickstart/clients">
     把 Base URL、API Key 和模型 ID 填进第三方客户端。
   </Card>
   <Card title="开发者接入" icon="terminal" href="/quickstart/developers">
-    用 curl、Python 或 Node 调用官方 Base URL，并处理流式输出与错误。
+    把官方 Base URL 换进 curl、Python 或 Node，并处理 SSE、错误和用量。
   </Card>
 </Columns>
 
 ## 模型与价格
 
-公开模型 ID 从 [模型广场](https://ai.xhcyai.org) 复制。程序也可以调用 [列出模型](/guides/models)。
+给人挑选模型时，打开 [模型广场](https://ai.xhcyai.org)，复制模型 ID。程序需要当前 Key 可见的 ID 时，调用 [列出模型](/guides/models)。
 
-价格、套餐和模型展示不在本文档站。打开模型广场查看。本文档不提供价格表。
+价格、套餐和模型展示在模型广场，不在本文档。本文档没有价格表。
 
 ## 能力
 
 <Columns cols={2}>
   <Card title="对话补全" icon="comments" href="/guides/chat-completions">
-    Chat Completions，支持一次性 JSON 和 SSE。
+    `POST /v1/chat/completions`。默认同步 JSON，`stream: true` 时改为 SSE。
   </Card>
-  <Card title="图像与视频" icon="image" href="/guides/images">
-    异步任务：创建、轮询、取结果、处理失败。
+  <Card title="图像" icon="image" href="/guides/images">
+    文生图默认当场返回图片。需要排队时再加 `async: true`，然后轮询任务。
   </Card>
-  <Card title="嵌入、音频与模型" icon="list" href="/guides/embeddings">
-    向量、语音合成、语音识别，以及模型 ID 列表。
+  <Card title="视频" icon="video" href="/guides/videos">
+    `POST /v1/video/generations` 创建任务，再查询、下载成片。
   </Card>
   <Card title="API 参考" icon="code" href="/api-reference/chat/create-chat-completion">
-    由 OpenAPI 生成。示例可以复制，页面不提供在线试请求。
+    由 OpenAPI 生成。示例可以复制。页面没有在线试请求。
   </Card>
 </Columns>
 
+同一把 Key 也可以走 [Anthropic Messages](/guides/anthropic-messages) 和 [Gemini generateContent](/guides/gemini-generate-content)。Gemini 的路径在站点根上的 `/v1beta`，不在 `/v1` 下面。
+
 <Info>
-  本站是独立的 API 文档门户，计划使用域名 `docs.xhcyai.org`。控制台和模型广场在 `https://ai.xhcyai.org`。
+  嵌入、语音合成、语音识别和音色见 [嵌入](/guides/embeddings) 与 [音频](/guides/audio)。
 </Info>

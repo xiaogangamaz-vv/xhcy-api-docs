@@ -2,7 +2,7 @@
 
 ## Description
 
-XHCY AI（星火产业 / xhcyai）is a commercial model API. Callers use one production base URL, `https://ai.xhcyai.org/v1`, and select a public model ID. The docs site is a separate portal from the commercial app. The planned host is `docs.xhcyai.org`. The site slogan used for SEO is 一站式企业接口聚合模型站.
+XHCY AI（星火产业 / xhcyai）is a commercial model API. Callers use one production base URL, `https://ai.xhcyai.org/v1`, and select a public model ID. The docs site is a separate portal from the commercial app. The host is `https://docs.xhcyai.org`. The site slogan used for SEO is 一站式企业接口聚合模型站. The English line on the commercial homepage is "One gateway to every kind of intelligence."
 
 ## Primary audience
 
@@ -22,9 +22,12 @@ Readers should not have to guess the host, mix this portal up with the commercia
 ## Assumptions
 
 - Voice uses 你, short sentences, and second person. Change this if the brand standard is 您.
-- Chat, Messages, and generateContent sketches follow those public protocol shapes because the quickstart tells developers to swap the base URL. They are scaffold contracts in `openapi/openapi.json`, not a claim that every field is final.
-- Image and video are async (create, then poll). Status names in the spec are scaffold values.
-- Audio speech and transcription are synchronous in the scaffold. Long-audio async behavior is intentionally TODO.
-- API keys are Bearer tokens created in the console at `https://ai.xhcyai.org`. No support email or social accounts were provided, so the footer only links to that host.
-- Logos and the favicon are placeholders drawn for this scaffold. Replace the files, keep the paths.
-- One OpenAPI file feeds both languages. English guide pages are short mirrors, not a second spec.
+- Customer protocol shapes come from the commercial repo's `web/default/src/helpers/protocols.js` and the public routes in `router/relay.go`. `docs/API.md` in that repo is an admin document and is not the customer contract.
+- Image generation is synchronous unless the body sets `async` to true. Poll `GET /v1/images/tasks/{task_id}`.
+- Video is async at `POST /v1/video/generations` (singular `video`). Gemini is `POST /v1beta/models/{model}:generateContent` on the site origin.
+- Catalog speech models `speech-2.8-hd` and `speech-2.8-turbo` use `/v1/t2a_v2`, not `/v1/audio/speech`. Recognition ID `Speech-to-Text` uses `/v1/speech_to_text`.
+- API keys are created in the console at `https://ai.xhcyai.org`. Send `Authorization: Bearer` or `x-api-key`. No support email or social accounts were provided, so the footer only links to that host.
+- Logos and the favicon are still the scaffold marks. Replace the files, keep the paths.
+- One OpenAPI file feeds both languages. English guides match the Chinese pages section for section.
+- Do not document prices, vendor or channel names, or the commercial site path `/docs`.
+- Fields the public protocol page does not name stay as TODO comments. Do not invent them.

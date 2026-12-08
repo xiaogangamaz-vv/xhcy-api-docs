@@ -2,31 +2,33 @@
 title: "开发者接入"
 sidebarTitle: "开发者接入"
 description: "把请求发到 https://ai.xhcyai.org/v1，用 Bearer API Key 调用对话补全，并处理 SSE、错误和用量字段。"
-keywords: ["curl", "Python", "Node.js", "SSE", "API Key"]
+keywords: ["curl", "Python", "Node.js", "OpenAI SDK", "SSE", "API Key"]
 icon: "terminal"
 ---
 
-把官方 Base URL 换成 `https://ai.xhcyai.org/v1`。认证方式是 Bearer API Key。下面的示例都可以直接复制，把 `your-model-id` 换成 [模型广场](https://ai.xhcyai.org) 上的公开模型 ID。
+把 OpenAI 兼容客户端的 Base URL 换成 `https://ai.xhcyai.org/v1`。认证用控制台里的 API Key。示例里的 `your-model-id` 换成 [模型广场](https://ai.xhcyai.org) 上的公开模型 ID。
 
 <Note>
-  文档只提供可复制示例。API 参考页的 playground 为 simple，没有在线试请求。
+  文档只提供可复制示例。API 参考页的 playground 是 simple，没有在线试请求。
 </Note>
 
 ## 准备
 
 <Steps>
   <Step title="设置 API Key">
-    在 [控制台](https://ai.xhcyai.org) 创建 Key，并放进环境变量。不要把 Key 写进源码。
+    在 [控制台](https://ai.xhcyai.org) 为每个项目创建一把 Key，放进环境变量。不要把 Key 写进源码。
 
     ```bash
     export XHCY_API_KEY="your-api-key"
     ```
   </Step>
   <Step title="确认 Base URL">
-    所有相对路径都接在 `https://ai.xhcyai.org/v1` 后面。例如对话补全是 `POST /chat/completions`。
+    Chat Completions、图像、嵌入和 OpenAI 形态的音频都接在 `https://ai.xhcyai.org/v1` 后面。
+
+    Gemini 在站点根上：`https://ai.xhcyai.org/v1beta/models/{model}:generateContent`。不要在 `/v1` 后面再接 `/v1beta`。
   </Step>
   <Step title="选择模型">
-    `model` 使用模型广场上的公开 ID。程序化列表见 [列出模型](/guides/models)。
+    `model` 使用模型广场上的公开 ID。程序化列表见 [列出模型](/guides/models)。Key 没有该模型权限时返回 403。
   </Step>
 </Steps>
 
@@ -55,7 +57,7 @@ response = requests.post(
         "model": "your-model-id",
         "messages": [{"role": "user", "content": "用一句话介绍你自己"}],
     },
-    timeout=60,
+    timeout=120,
 )
 response.raise_for_status()
 print(response.json()["choices"][0]["message"]["content"])
@@ -82,13 +84,32 @@ const data = await response.json();
 console.log(data.choices[0].message.content);
 ```
 
+```python OpenAI SDK
+import os
+from openai import OpenAI
+
+client = OpenAI(
+    base_url="https://ai.xhcyai.org/v1",
+    api_key=os.environ["XHCY_API_KEY"],
+)
+completion = client.chat.completions.create(
+    model="your-model-id",
+    messages=[{"role": "user", "content": "用一句话介绍你自己"}],
+)
+print(completion.choices[0].message.content)
+```
+
 </CodeGroup>
 
-Python 示例需要 `requests`（`pip install requests`）。Node 示例需要 Node.js 18 或更高版本。成功时读取 `choices[0].message.content`。字段说明见 [创建对话补全](/api-reference/chat/create-chat-completion)。
+Python 示例需要 `requests`（`pip install requests`）。OpenAI SDK 示例需要 `pip install openai`。Node 示例需要 Node.js 18 或更高版本。
+
+成功时读取 `choices[0].message.content`。字段说明见 [创建对话补全](/api-reference/chat/create-chat-completion)。
+
+`Authorization: Bearer` 和 `x-api-key` 都可以带这把 Key。OpenAI 兼容客户端用 Bearer。Anthropic 官方客户端用 `x-api-key`，见 [Messages](/guides/anthropic-messages)。
 
 ## 流式输出
 
-把 `stream` 设为 `true`。响应的 `Content-Type` 为 `text/event-stream`，不是一个完整 JSON。用支持流式读取的客户端，并关闭缓冲。
+把 `stream` 设为 `true`。响应的 `Content-Type` 为 `text/event-stream`。用支持流式读取的客户端，并关闭缓冲。
 
 ```bash
 curl -N https://ai.xhcyai.org/v1/chat/completions \
@@ -103,42 +124,66 @@ curl -N https://ai.xhcyai.org/v1/chat/completions \
 
 每条事件形如 `data: { ... }`。增量文本在 `choices[].delta.content`。流以单独一行 `data: [DONE]` 结束。不要等整个 body 到齐再解析。
 
-{/* TODO: 补充各语言的断线重连与增量拼接示例。 */}
+需要在流里看到用量时，加上 `stream_options.include_usage: true`。模型不返回用量时，最后一条事件里可以没有 `usage`。
 
-## 错误与用量
+{/* TODO: 断线之后能否从中断处续传，公开协议没有给出游标。不要把断开的 SSE 当成可恢复的会话。 */}
 
-请求失败时，HTTP 状态码配合一个 JSON 对象：
+## 错误
+
+失败时读 HTTP 状态码和 JSON。令牌校验失败的形状是：
 
 ```json
 {
   "error": {
-    "message": "Invalid API key",
-    "type": "authentication_error",
-    "code": "invalid_api_key"
-  }
+    "message": "…",
+    "type": "one_api_error"
+  },
+  "request_id": "..."
 }
 ```
 
-`type` 和 `code` 的完整表尚未锁定。先按状态码处理：
+`error.message` 是校验失败的说明，并会附上请求 ID。顶层也有 `request_id`。这类响应没有 `error.code`。
+
+转发失败时，响应不会带出其他服务的原文。`error.type` 为 `upstream_error`，`error.code` 是下面之一：
+
+| `error.code` | 何时出现 |
+| --- | --- |
+| `upstream_request_rejected` | 对端拒绝了这次请求（HTTP 400 或 422） |
+| `upstream_authentication_failed` | 对端认证失败（HTTP 401 或 403） |
+| `upstream_rate_limited` | 对端限流（HTTP 429） |
+| `upstream_unavailable` | 对端 5xx |
+| `upstream_error` | 其他转发失败，常见 HTTP 502 |
+
+平台自己拒绝请求时，用状态码和 `error.message` 判断。图像、视频、语音还会带稳定的 `error.code`，各指南里有表。
 
 | 状态码 | 你怎么处理 |
 | --- | --- |
-| 401 | 检查 Key 是否来自控制台，以及头是否为 `Authorization: Bearer` |
-| 400 | 检查 JSON、必填字段和 `model` |
-| 404 | 检查路径和模型 ID |
+| 401 | Key 缺失或无效。检查头是 `Authorization: Bearer` 或 `x-api-key`，值来自控制台 |
+| 400 | JSON、必填字段或 `model` 不合法。图像生成缺少 `model` 会直接 400 |
+| 403 | Key 不能用这个模型、额度不足（`insufficient_quota`）、账号不可用，或 Key 被限制在指定网段 |
+| 404 | 路径错误，或查询的任务不属于这把 Key |
+| 409 | 图像任务仍在执行，取消被拒绝。稍后再调 `DELETE` |
 | 429 | 降低频率后再试 |
-| 5xx | 稍后重试，不要立刻并发重放同一批请求 |
+| 501 | 这个路径或这个模型没有实现。`POST /v1/images/variations` 固定是 501 |
+| 5xx | 稍后重试。不要立刻并发重放同一批请求 |
 
-成功的对话响应里可能带 `usage`：
+## 用量
+
+成功的对话响应可以带 `usage`。这些是 token 计数，不是价格。价格在 [模型广场](https://ai.xhcyai.org)。
 
 | 字段 | 含义 |
 | --- | --- |
 | `usage.prompt_tokens` | 输入 token 数 |
 | `usage.completion_tokens` | 输出 token 数 |
-| `usage.total_tokens` | 两者之和 |
+| `usage.total_tokens` | 合计 |
+| `usage.prompt_tokens_details.cached_tokens` | 缓存读取 token。响应里没有这段时不要补 0 以外的含义 |
+| `usage.prompt_tokens_details.cached_creation_tokens` | 缓存写入 token |
+| `usage.completion_tokens_details.reasoning_tokens` | 推理 token |
 
-这些是用量计数，不是价格。价格和可购模型以 [模型广场](https://ai.xhcyai.org) 为准。本文档不列出单价。
+{/* TODO: 对照一次真实响应，确认 prompt_tokens 是否已经扣除 cached_tokens。不要用这份文档对账。 */}
+
+异步图像和视频在提交时预留额度，任务进入终态后结算。`failed`、`cancelled`、`timeout` 会释放这笔预留。重复提交完全相同的异步图像请求会返回同一个 `task_id`，不会再次预留。额度流水在控制台看，不在本文档。
 
 <Check>
-  图像和视频不要套用上面的同步响应。它们走 [创建、轮询、结果](/guides/images)。
+  图像默认是同步响应。视频一定要先创建任务再查询。见 [图像](/guides/images) 和 [视频](/guides/videos)。
 </Check>

@@ -2,8 +2,8 @@
   "openapi": "3.1.0",
   "info": {
     "title": "XHCY AI API",
-    "version": "0.1.0",
-    "description": "XHCY AI 商业 API 的文档骨架（OpenAPI 3.1）。生产 Base URL 为 https://ai.xhcyai.org/v1。本文件描述指南和示例要用到的请求形状，不是完整生产合同。用正式规格替换本文件时，请保留已发布的 operationId，以免 API 参考链接变化。\n\n价格、套餐和模型目录在模型广场（https://ai.xhcyai.org），不在本规格中。\n\nDocumentation scaffold for the XHCY AI commercial API. Replace this file with the production spec when it is ready, and keep published operationIds stable."
+    "version": "1.0.0",
+    "description": "XHCY AI（星火产业）面向接入方的公开 API。生产源站为 https://ai.xhcyai.org。OpenAI 兼容路径在 /v1 下。Gemini generateContent 在 /v1beta 下，不在 /v1 下。已有视频 SDK 若请求 /api/v3/contents/generations/tasks，主机同样是这个源站。\n\n价格、套餐和模型展示在模型广场（https://ai.xhcyai.org），不在本规格中。本规格不描述管理接口，也不描述线路或渠道。\n\nPublic customer API for XHCY AI. Prices stay on the model plaza. Keep published operationId values stable."
   },
   "externalDocs": {
     "description": "模型广场 Model plaza",
@@ -11,63 +11,210 @@
   },
   "servers": [
     {
-      "url": "https://ai.xhcyai.org/v1",
-      "description": "Production"
+      "url": "https://ai.xhcyai.org",
+      "description": "Production origin. OpenAI-compatible routes use /v1. Gemini uses /v1beta."
     }
   ],
   "security": [
     {
       "bearerAuth": []
+    },
+    {
+      "apiKeyHeader": []
     }
   ],
   "tags": [
     {
+      "name": "models",
+      "x-group": "Models · 模型",
+      "description": "当前 API Key 可见的模型 ID。不含价格。"
+    },
+    {
       "name": "chat",
       "x-group": "Chat · 对话补全",
-      "description": "Chat Completions。同步 JSON，或 stream=true 时的 SSE。"
+      "description": "Chat Completions，以及仍在转发的补全与审核入口。"
     },
     {
       "name": "messages",
       "x-group": "Messages · Anthropic",
-      "description": "Anthropic Messages 兼容请求形状。"
+      "description": "Anthropic Messages。模型 ID 与对话补全相同。"
     },
     {
       "name": "gemini",
       "x-group": "Gemini · generateContent",
-      "description": "Gemini generateContent 兼容请求形状。"
+      "description": "路径在 /v1beta，不在 /v1。"
     },
     {
       "name": "images",
       "x-group": "Images · 图像",
-      "description": "图像生成与编辑。骨架约定为创建任务后轮询。"
+      "description": "默认同步返回图片。async 为 true 时改为任务。"
     },
     {
       "name": "videos",
       "x-group": "Videos · 视频",
-      "description": "视频生成。骨架约定为创建任务后轮询。"
+      "description": "创建任务后查询。路径是 /v1/video，不是 /v1/videos。"
     },
     {
       "name": "embeddings",
       "x-group": "Embeddings · 嵌入",
-      "description": "文本嵌入。"
+      "description": "同步文本嵌入。"
     },
     {
       "name": "audio",
       "x-group": "Audio · 音频",
-      "description": "语音合成与语音识别。"
-    },
-    {
-      "name": "models",
-      "x-group": "Models · 模型",
-      "description": "列出当前 API Key 可见的模型 ID。价格和展示信息见模型广场。"
+      "description": "OpenAI 形态音频，以及目录语音合成、识别和音色。"
     }
   ],
   "paths": {
-    "/chat/completions": {
+    "/v1/models": {
+      "get": {
+        "operationId": "listModels",
+        "summary": "列出模型 · List models",
+        "description": "返回这把 API Key 可以调用的模型 ID。不含价格或展示文案。",
+        "tags": [
+          "models"
+        ],
+        "responses": {
+          "200": {
+            "description": "模型列表。",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ModelList"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "请求无效。The request is invalid.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "API Key 缺失或无效。Missing or invalid API key. type 为 one_api_error，并带 request_id。",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "无权使用该模型、额度不足（insufficient_quota）或账号不可用。Forbidden.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "请求过于频繁。Too many requests.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/v1/models/{model}": {
+      "get": {
+        "operationId": "retrieveModel",
+        "summary": "获取模型 · Retrieve model",
+        "description": "读取一个公开模型 ID。",
+        "tags": [
+          "models"
+        ],
+        "responses": {
+          "200": {
+            "description": "模型对象。",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Model"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "请求无效。The request is invalid.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "API Key 缺失或无效。Missing or invalid API key. type 为 one_api_error，并带 request_id。",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "无权使用该模型、额度不足（insufficient_quota）或账号不可用。Forbidden.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "请求过于频繁。Too many requests.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "模型不存在。",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          }
+        },
+        "parameters": [
+          {
+            "name": "model",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ]
+      }
+    },
+    "/v1/chat/completions": {
       "post": {
         "operationId": "createChatCompletion",
         "summary": "创建对话补全 · Create chat completion",
-        "description": "向 Chat Completions 发送消息。`stream` 为 false 时返回一个 JSON；为 true 时返回 `text/event-stream`，事件以 `data: [DONE]` 结束。\n\n这是文档骨架中的形状，字段以本规格为准，直到生产 OpenAPI 替换 openapi/openapi.json。不要从本页推断价格或上游线路。",
+        "description": "stream 为 false 时返回一个 JSON。为 true 时返回 text/event-stream，并以单独一行 data: [DONE] 结束。",
         "tags": [
           "chat"
         ],
@@ -88,7 +235,7 @@
             }
           },
           "400": {
-            "description": "请求无效。The request body or parameters are invalid.",
+            "description": "请求无效。The request is invalid.",
             "content": {
               "application/json": {
                 "schema": {
@@ -98,7 +245,7 @@
             }
           },
           "401": {
-            "description": "API Key 缺失或无效。Missing or invalid API key.",
+            "description": "API Key 缺失或无效。Missing or invalid API key. type 为 one_api_error，并带 request_id。",
             "content": {
               "application/json": {
                 "schema": {
@@ -107,8 +254,8 @@
               }
             }
           },
-          "404": {
-            "description": "路径或模型不存在。Path or model was not found.",
+          "403": {
+            "description": "无权使用该模型、额度不足（insufficient_quota）或账号不可用。Forbidden.",
             "content": {
               "application/json": {
                 "schema": {
@@ -134,42 +281,34 @@
             "application/json": {
               "schema": {
                 "$ref": "#/components/schemas/ChatCompletionRequest"
-              },
-              "example": {
-                "model": "your-model-id",
-                "messages": [
-                  {
-                    "role": "user",
-                    "content": "用一句话介绍你自己"
-                  }
-                ]
               }
             }
           }
         }
       }
     },
-    "/messages": {
+    "/v1/completions": {
       "post": {
-        "operationId": "createMessage",
-        "summary": "创建消息 · Create message",
-        "description": "Anthropic Messages 兼容入口。`model` 仍使用模型广场上的公开模型 ID。\n\n这是文档骨架中的形状，字段以本规格为准，直到生产 OpenAPI 替换 openapi/openapi.json。不要从本页推断价格或上游线路。",
+        "operationId": "createCompletion",
+        "summary": "创建文本补全 · Create completion",
+        "description": "旧的 prompt 补全入口。新接入使用 /v1/chat/completions。",
         "tags": [
-          "messages"
+          "chat"
         ],
         "responses": {
           "200": {
-            "description": "消息响应。",
+            "description": "补全 JSON。",
             "content": {
               "application/json": {
                 "schema": {
-                  "$ref": "#/components/schemas/MessageResponse"
+                  "type": "object",
+                  "additionalProperties": true
                 }
               }
             }
           },
           "400": {
-            "description": "请求无效。The request body or parameters are invalid.",
+            "description": "请求无效。The request is invalid.",
             "content": {
               "application/json": {
                 "schema": {
@@ -179,7 +318,7 @@
             }
           },
           "401": {
-            "description": "API Key 缺失或无效。Missing or invalid API key.",
+            "description": "API Key 缺失或无效。Missing or invalid API key. type 为 one_api_error，并带 request_id。",
             "content": {
               "application/json": {
                 "schema": {
@@ -188,8 +327,8 @@
               }
             }
           },
-          "404": {
-            "description": "路径或模型不存在。Path or model was not found.",
+          "403": {
+            "description": "无权使用该模型、额度不足（insufficient_quota）或账号不可用。Forbidden.",
             "content": {
               "application/json": {
                 "schema": {
@@ -209,49 +348,248 @@
             }
           }
         },
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "required": [
+                  "model",
+                  "prompt"
+                ],
+                "properties": {
+                  "model": {
+                    "type": "string",
+                    "description": "公开模型 ID，从模型广场复制。Public model ID from https://ai.xhcyai.org.",
+                    "example": "your-model-id"
+                  },
+                  "prompt": {
+                    "type": "string"
+                  },
+                  "max_tokens": {
+                    "type": "integer"
+                  },
+                  "stream": {
+                    "type": "boolean"
+                  }
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/v1/moderations": {
+      "post": {
+        "operationId": "createModeration",
+        "summary": "创建审核 · Create moderation",
+        "description": "省略 model 时按 text-moderation-stable 处理。",
+        "tags": [
+          "chat"
+        ],
+        "responses": {
+          "200": {
+            "description": "审核 JSON。TODO: 响应字段未在公开协议页展开。",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "additionalProperties": true
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "请求无效。The request is invalid.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "API Key 缺失或无效。Missing or invalid API key. type 为 one_api_error，并带 request_id。",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "无权使用该模型、额度不足（insufficient_quota）或账号不可用。Forbidden.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "请求过于频繁。Too many requests.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          }
+        },
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "required": [
+                  "input"
+                ],
+                "properties": {
+                  "model": {
+                    "type": "string"
+                  },
+                  "input": {
+                    "oneOf": [
+                      {
+                        "type": "string"
+                      },
+                      {
+                        "type": "array",
+                        "items": {
+                          "type": "string"
+                        }
+                      }
+                    ]
+                  }
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/v1/messages": {
+      "post": {
+        "operationId": "createMessage",
+        "summary": "创建消息 · Create message",
+        "description": "Anthropic Messages。建议带 anthropic-version: 2023-06-01。model 仍是模型广场上的公开 ID。",
+        "tags": [
+          "messages"
+        ],
+        "responses": {
+          "200": {
+            "description": "消息 JSON，或 stream 为 true 时的 SSE。",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/MessageResponse"
+                }
+              },
+              "text/event-stream": {
+                "schema": {
+                  "type": "string"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "请求无效。The request is invalid.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "API Key 缺失或无效。Missing or invalid API key. type 为 one_api_error，并带 request_id。",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "无权使用该模型、额度不足（insufficient_quota）或账号不可用。Forbidden.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "请求过于频繁。Too many requests.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          }
+        },
+        "parameters": [
+          {
+            "name": "anthropic-version",
+            "in": "header",
+            "required": false,
+            "schema": {
+              "type": "string",
+              "examples": [
+                "2023-06-01"
+              ]
+            }
+          }
+        ],
         "requestBody": {
           "required": true,
           "content": {
             "application/json": {
               "schema": {
                 "$ref": "#/components/schemas/MessageRequest"
-              },
-              "example": {
-                "model": "your-model-id",
-                "max_tokens": 256,
-                "messages": [
-                  {
-                    "role": "user",
-                    "content": "你好"
-                  }
-                ]
               }
             }
           }
         }
       }
     },
-    "/models/{model}:generateContent": {
+    "/v1beta/models/{model}:generateContent": {
       "post": {
         "operationId": "generateContent",
-        "summary": "生成内容 · generateContent",
-        "description": "Gemini generateContent 兼容入口。模型 ID 在路径中，不在请求体里。\n\n这是文档骨架中的形状，字段以本规格为准，直到生产 OpenAPI 替换 openapi/openapi.json。不要从本页推断价格或上游线路。",
+        "summary": "生成内容 · Generate content",
+        "description": "这条路径在站点根的 /v1beta 下，不在 /v1 下。查询参数 alt=sse 时返回 SSE。",
         "tags": [
           "gemini"
         ],
         "responses": {
           "200": {
-            "description": "候选内容。",
+            "description": "候选内容，或 SSE。",
             "content": {
               "application/json": {
                 "schema": {
-                  "$ref": "#/components/schemas/GenerateContentResponse"
+                  "$ref": "#/components/schemas/GeminiResponse"
+                }
+              },
+              "text/event-stream": {
+                "schema": {
+                  "type": "string"
                 }
               }
             }
           },
           "400": {
-            "description": "请求无效。The request body or parameters are invalid.",
+            "description": "请求无效。The request is invalid.",
             "content": {
               "application/json": {
                 "schema": {
@@ -261,7 +599,7 @@
             }
           },
           "401": {
-            "description": "API Key 缺失或无效。Missing or invalid API key.",
+            "description": "API Key 缺失或无效。Missing or invalid API key. type 为 one_api_error，并带 request_id。",
             "content": {
               "application/json": {
                 "schema": {
@@ -270,8 +608,8 @@
               }
             }
           },
-          "404": {
-            "description": "路径或模型不存在。Path or model was not found.",
+          "403": {
+            "description": "无权使用该模型、额度不足（insufficient_quota）或账号不可用。Forbidden.",
             "content": {
               "application/json": {
                 "schema": {
@@ -287,28 +625,6 @@
                 "schema": {
                   "$ref": "#/components/schemas/ErrorResponse"
                 }
-              }
-            }
-          }
-        },
-        "requestBody": {
-          "required": true,
-          "content": {
-            "application/json": {
-              "schema": {
-                "$ref": "#/components/schemas/GenerateContentRequest"
-              },
-              "example": {
-                "contents": [
-                  {
-                    "role": "user",
-                    "parts": [
-                      {
-                        "text": "你好"
-                      }
-                    ]
-                  }
-                ]
               }
             }
           }
@@ -318,36 +634,56 @@
             "name": "model",
             "in": "path",
             "required": true,
-            "description": "公开模型 ID。",
+            "schema": {
+              "type": "string"
+            },
+            "description": "公开模型 ID。"
+          },
+          {
+            "name": "alt",
+            "in": "query",
+            "required": false,
             "schema": {
               "type": "string",
-              "example": "your-model-id"
+              "examples": [
+                "sse"
+              ]
             }
           }
-        ]
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/GeminiRequest"
+              }
+            }
+          }
+        }
       }
     },
-    "/images/generations": {
+    "/v1beta/models/{model}:streamGenerateContent": {
       "post": {
-        "operationId": "createImageGeneration",
-        "summary": "创建图像任务 · Create image generation",
-        "description": "创建一张或多张图像的异步任务。拿到 `id` 后轮询 `GET /images/generations/{task_id}`。本接口不直接返回成图。\n\n这是文档骨架中的形状，字段以本规格为准，直到生产 OpenAPI 替换 openapi/openapi.json。不要从本页推断价格或上游线路。",
+        "operationId": "streamGenerateContent",
+        "summary": "流式生成内容 · Stream generate content",
+        "description": "返回 SSE。不支持的动作返回 400，消息为 unsupported gemini method。",
         "tags": [
-          "images"
+          "gemini"
         ],
         "responses": {
           "200": {
-            "description": "已接受的任务。status 通常为 queued 或 processing。",
+            "description": "SSE。",
             "content": {
-              "application/json": {
+              "text/event-stream": {
                 "schema": {
-                  "$ref": "#/components/schemas/AsyncTask"
+                  "type": "string"
                 }
               }
             }
           },
           "400": {
-            "description": "请求无效。The request body or parameters are invalid.",
+            "description": "请求无效。The request is invalid.",
             "content": {
               "application/json": {
                 "schema": {
@@ -357,7 +693,7 @@
             }
           },
           "401": {
-            "description": "API Key 缺失或无效。Missing or invalid API key.",
+            "description": "API Key 缺失或无效。Missing or invalid API key. type 为 one_api_error，并带 request_id。",
             "content": {
               "application/json": {
                 "schema": {
@@ -366,8 +702,99 @@
               }
             }
           },
-          "404": {
-            "description": "路径或模型不存在。Path or model was not found.",
+          "403": {
+            "description": "无权使用该模型、额度不足（insufficient_quota）或账号不可用。Forbidden.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "请求过于频繁。Too many requests.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          }
+        },
+        "parameters": [
+          {
+            "name": "model",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            },
+            "description": "公开模型 ID。"
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/GeminiRequest"
+              }
+            }
+          }
+        }
+      }
+    },
+    "/v1/images/generations": {
+      "post": {
+        "operationId": "createImageGeneration",
+        "summary": "创建图像 · Create image",
+        "description": "默认在同一次响应里返回 data[].url。只有 async 为 true 时返回 task_id。POST /v1/images/variations 不在这里。",
+        "tags": [
+          "images"
+        ],
+        "responses": {
+          "200": {
+            "description": "同步图片，或异步任务。",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "description": "async 省略或为 false 时是图片对象。async 为 true 时是任务对象。",
+                  "oneOf": [
+                    {
+                      "$ref": "#/components/schemas/ImageResult"
+                    },
+                    {
+                      "$ref": "#/components/schemas/ImageTask"
+                    }
+                  ]
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "请求无效。The request is invalid.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "API Key 缺失或无效。Missing or invalid API key. type 为 one_api_error，并带 request_id。",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "无权使用该模型、额度不足（insufficient_quota）或账号不可用。Forbidden.",
             "content": {
               "application/json": {
                 "schema": {
@@ -393,37 +820,33 @@
             "application/json": {
               "schema": {
                 "$ref": "#/components/schemas/ImageGenerationRequest"
-              },
-              "example": {
-                "model": "your-model-id",
-                "prompt": "一只在书桌前的纸鹤"
               }
             }
           }
         }
       }
     },
-    "/images/edits": {
+    "/v1/images/edits": {
       "post": {
         "operationId": "createImageEdit",
-        "summary": "创建图像编辑任务 · Create image edit",
-        "description": "上传原图并创建编辑任务。轮询地址与图像生成相同：`GET /images/generations/{task_id}`。尺寸、参考图和遮罩字段待生产规格补充。\n\n这是文档骨架中的形状，字段以本规格为准，直到生产 OpenAPI 替换 openapi/openapi.json。不要从本页推断价格或上游线路。",
+        "summary": "创建图像编辑 · Create image edit",
+        "description": "multipart。只有声明支持编辑的模型接受。其他模型返回 501 api_not_implemented。不支持的 mask 返回 400 mask_not_supported。",
         "tags": [
           "images"
         ],
         "responses": {
           "200": {
-            "description": "已接受的编辑任务。",
+            "description": "与同步图像相同的 data[].url 信封。TODO: 若个别模型返回不同信封，以真实响应为准。",
             "content": {
               "application/json": {
                 "schema": {
-                  "$ref": "#/components/schemas/AsyncTask"
+                  "$ref": "#/components/schemas/ImageResult"
                 }
               }
             }
           },
           "400": {
-            "description": "请求无效。The request body or parameters are invalid.",
+            "description": "请求无效。The request is invalid.",
             "content": {
               "application/json": {
                 "schema": {
@@ -433,7 +856,7 @@
             }
           },
           "401": {
-            "description": "API Key 缺失或无效。Missing or invalid API key.",
+            "description": "API Key 缺失或无效。Missing or invalid API key. type 为 one_api_error，并带 request_id。",
             "content": {
               "application/json": {
                 "schema": {
@@ -442,8 +865,8 @@
               }
             }
           },
-          "404": {
-            "description": "路径或模型不存在。Path or model was not found.",
+          "403": {
+            "description": "无权使用该模型、额度不足（insufficient_quota）或账号不可用。Forbidden.",
             "content": {
               "application/json": {
                 "schema": {
@@ -454,6 +877,16 @@
           },
           "429": {
             "description": "请求过于频繁。Too many requests.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "501": {
+            "description": "api_not_implemented。",
             "content": {
               "application/json": {
                 "schema": {
@@ -477,7 +910,7 @@
                 "properties": {
                   "model": {
                     "type": "string",
-                    "description": "公开模型 ID。从模型广场复制，不要在文档或代码仓库里写死未公开的 ID。Public model ID copied from the model plaza.",
+                    "description": "公开模型 ID，从模型广场复制。Public model ID from https://ai.xhcyai.org.",
                     "example": "your-model-id"
                   },
                   "prompt": {
@@ -485,8 +918,11 @@
                   },
                   "image": {
                     "type": "string",
-                    "contentMediaType": "application/octet-stream",
-                    "description": "待编辑的图像文件。"
+                    "contentMediaType": "application/octet-stream"
+                  },
+                  "mask": {
+                    "type": "string",
+                    "contentMediaType": "application/octet-stream"
                   }
                 }
               }
@@ -495,27 +931,17 @@
         }
       }
     },
-    "/images/generations/{task_id}": {
-      "get": {
-        "operationId": "getImageGeneration",
-        "summary": "查询图像任务 · Get image generation",
-        "description": "轮询图像生成或编辑任务。`succeeded` 时读 `result.url`；`failed` 时读 `error`。HTTP 4xx 表示这次查询本身失败，不是任务失败。\n\n这是文档骨架中的形状，字段以本规格为准，直到生产 OpenAPI 替换 openapi/openapi.json。不要从本页推断价格或上游线路。",
+    "/v1/images/variations": {
+      "post": {
+        "operationId": "createImageVariation",
+        "summary": "创建图像变体 · Create image variation",
+        "description": "未实现。固定返回 HTTP 501。变体请改用 generations 的 image 字段，或模型支持的 edits。",
         "tags": [
           "images"
         ],
         "responses": {
-          "200": {
-            "description": "任务当前状态。",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/AsyncTask"
-                }
-              }
-            }
-          },
-          "400": {
-            "description": "请求无效。The request body or parameters are invalid.",
+          "501": {
+            "description": "api_not_implemented。",
             "content": {
               "application/json": {
                 "schema": {
@@ -525,7 +951,40 @@
             }
           },
           "401": {
-            "description": "API Key 缺失或无效。Missing or invalid API key.",
+            "description": "API Key 缺失或无效。Missing or invalid API key. type 为 one_api_error，并带 request_id。",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/v1/images/tasks": {
+      "get": {
+        "operationId": "listImageTasks",
+        "summary": "列出图像任务 · List image tasks",
+        "description": "可用 status 过滤。TODO: 分页查询参数名没有出现在公开示例里，不要假设 page 或 page_num。",
+        "tags": [
+          "images"
+        ],
+        "responses": {
+          "200": {
+            "description": "任务列表。TODO: 信封字段名未在公开示例中锁定。",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "additionalProperties": true
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "请求无效。The request is invalid.",
             "content": {
               "application/json": {
                 "schema": {
@@ -534,8 +993,18 @@
               }
             }
           },
-          "404": {
-            "description": "路径或模型不存在。Path or model was not found.",
+          "401": {
+            "description": "API Key 缺失或无效。Missing or invalid API key. type 为 one_api_error，并带 request_id。",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "无权使用该模型、额度不足（insufficient_quota）或账号不可用。Forbidden.",
             "content": {
               "application/json": {
                 "schema": {
@@ -557,10 +1026,9 @@
         },
         "parameters": [
           {
-            "name": "task_id",
-            "in": "path",
-            "required": true,
-            "description": "创建任务时返回的 ID。",
+            "name": "status",
+            "in": "query",
+            "required": false,
             "schema": {
               "type": "string"
             }
@@ -568,27 +1036,27 @@
         ]
       }
     },
-    "/videos/generations": {
-      "post": {
-        "operationId": "createVideoGeneration",
-        "summary": "创建视频任务 · Create video generation",
-        "description": "创建视频异步任务。拿到 `id` 后轮询 `GET /videos/generations/{task_id}`。\n\n这是文档骨架中的形状，字段以本规格为准，直到生产 OpenAPI 替换 openapi/openapi.json。不要从本页推断价格或上游线路。",
+    "/v1/images/tasks/{task_id}": {
+      "get": {
+        "operationId": "getImageGeneration",
+        "summary": "查询图像任务 · Get image task",
+        "description": "轮询直到 succeeded、failed、timeout 或 cancelled。",
         "tags": [
-          "videos"
+          "images"
         ],
         "responses": {
           "200": {
-            "description": "已接受的任务。",
+            "description": "任务对象。",
             "content": {
               "application/json": {
                 "schema": {
-                  "$ref": "#/components/schemas/AsyncTask"
+                  "$ref": "#/components/schemas/ImageTask"
                 }
               }
             }
           },
           "400": {
-            "description": "请求无效。The request body or parameters are invalid.",
+            "description": "请求无效。The request is invalid.",
             "content": {
               "application/json": {
                 "schema": {
@@ -598,7 +1066,27 @@
             }
           },
           "401": {
-            "description": "API Key 缺失或无效。Missing or invalid API key.",
+            "description": "API Key 缺失或无效。Missing or invalid API key. type 为 one_api_error，并带 request_id。",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "无权使用该模型、额度不足（insufficient_quota）或账号不可用。Forbidden.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "请求过于频繁。Too many requests.",
             "content": {
               "application/json": {
                 "schema": {
@@ -608,7 +1096,306 @@
             }
           },
           "404": {
-            "description": "路径或模型不存在。Path or model was not found.",
+            "description": "任务不存在或不属于这把 Key。",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          }
+        },
+        "parameters": [
+          {
+            "name": "task_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ]
+      },
+      "delete": {
+        "operationId": "cancelImageTask",
+        "summary": "取消图像任务 · Cancel image task",
+        "description": "仍在执行时返回 409。已经终态时返回 200，可以重复调用。",
+        "tags": [
+          "images"
+        ],
+        "responses": {
+          "200": {
+            "description": "当前任务。",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ImageTask"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "请求无效。The request is invalid.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "API Key 缺失或无效。Missing or invalid API key. type 为 one_api_error，并带 request_id。",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "无权使用该模型、额度不足（insufficient_quota）或账号不可用。Forbidden.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "请求过于频繁。Too many requests.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "任务仍在执行，稍后重试。",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          }
+        },
+        "parameters": [
+          {
+            "name": "task_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ]
+      }
+    },
+    "/v1/images/tasks/{task_id}/content": {
+      "get": {
+        "operationId": "getImageTaskContent",
+        "summary": "下载图像任务结果 · Download image task",
+        "description": "succeeded 之后调用。需要 API Key。响应是图片字节。",
+        "tags": [
+          "images"
+        ],
+        "responses": {
+          "200": {
+            "description": "图片字节。",
+            "content": {
+              "application/octet-stream": {
+                "schema": {
+                  "type": "string",
+                  "contentMediaType": "application/octet-stream"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "请求无效。The request is invalid.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "API Key 缺失或无效。Missing or invalid API key. type 为 one_api_error，并带 request_id。",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "无权使用该模型、额度不足（insufficient_quota）或账号不可用。Forbidden.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "请求过于频繁。Too many requests.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "任务没有可下载的图片。",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          }
+        },
+        "parameters": [
+          {
+            "name": "task_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ]
+      }
+    },
+    "/v1/images/content/{token}": {
+      "get": {
+        "operationId": "getImageContent",
+        "summary": "下载同步图像 · Download synchronous image",
+        "description": "同步生成返回的 data[].url 指向这里。路径中的 token 就是访问凭证，不要再带 API Key，也不要公开这个 URL。TODO: 有效期未写入公开协议。",
+        "tags": [
+          "images"
+        ],
+        "responses": {
+          "200": {
+            "description": "图片字节。",
+            "content": {
+              "application/octet-stream": {
+                "schema": {
+                  "type": "string",
+                  "contentMediaType": "application/octet-stream"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "请求无效。The request is invalid.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "API Key 缺失或无效。Missing or invalid API key. type 为 one_api_error，并带 request_id。",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "无权使用该模型、额度不足（insufficient_quota）或账号不可用。Forbidden.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "请求过于频繁。Too many requests.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          }
+        },
+        "security": [],
+        "parameters": [
+          {
+            "name": "token",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ]
+      }
+    },
+    "/v1/video/generations": {
+      "post": {
+        "operationId": "createVideoGeneration",
+        "summary": "创建视频任务 · Create video",
+        "description": "立即返回 task_id，不返回成片。路径是 /v1/video，不是 /v1/videos。",
+        "tags": [
+          "videos"
+        ],
+        "responses": {
+          "200": {
+            "description": "任务已创建。",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/VideoTask"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "请求无效。The request is invalid.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "API Key 缺失或无效。Missing or invalid API key. type 为 one_api_error，并带 request_id。",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "无权使用该模型、额度不足（insufficient_quota）或账号不可用。Forbidden.",
             "content": {
               "application/json": {
                 "schema": {
@@ -634,37 +1421,32 @@
             "application/json": {
               "schema": {
                 "$ref": "#/components/schemas/VideoGenerationRequest"
-              },
-              "example": {
-                "model": "your-model-id",
-                "prompt": "海边灯塔，缓慢推近"
               }
             }
           }
         }
-      }
-    },
-    "/videos/generations/{task_id}": {
+      },
       "get": {
-        "operationId": "getVideoGeneration",
-        "summary": "查询视频任务 · Get video generation",
-        "description": "轮询视频任务。`succeeded` 时读 `result.url`；`failed` 时读 `error`。\n\n这是文档骨架中的形状，字段以本规格为准，直到生产 OpenAPI 替换 openapi/openapi.json。不要从本页推断价格或上游线路。",
+        "operationId": "listVideoGenerations",
+        "summary": "列出视频任务 · List videos",
+        "description": "公开示例使用 page_num 与 page_size。",
         "tags": [
           "videos"
         ],
         "responses": {
           "200": {
-            "description": "任务当前状态。",
+            "description": "任务列表。TODO: 列表信封的字段名未锁定。",
             "content": {
               "application/json": {
                 "schema": {
-                  "$ref": "#/components/schemas/AsyncTask"
+                  "type": "object",
+                  "additionalProperties": true
                 }
               }
             }
           },
           "400": {
-            "description": "请求无效。The request body or parameters are invalid.",
+            "description": "请求无效。The request is invalid.",
             "content": {
               "application/json": {
                 "schema": {
@@ -674,7 +1456,109 @@
             }
           },
           "401": {
-            "description": "API Key 缺失或无效。Missing or invalid API key.",
+            "description": "API Key 缺失或无效。Missing or invalid API key. type 为 one_api_error，并带 request_id。",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "无权使用该模型、额度不足（insufficient_quota）或账号不可用。Forbidden.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "请求过于频繁。Too many requests.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          }
+        },
+        "parameters": [
+          {
+            "name": "page_num",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "integer",
+              "minimum": 1
+            }
+          },
+          {
+            "name": "page_size",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "integer",
+              "minimum": 1
+            }
+          }
+        ]
+      }
+    },
+    "/v1/video/generations/{task_id}": {
+      "get": {
+        "operationId": "getVideoGeneration",
+        "summary": "查询视频任务 · Get video",
+        "description": "终态为 succeeded、failed、cancelled、timeout。",
+        "tags": [
+          "videos"
+        ],
+        "responses": {
+          "200": {
+            "description": "任务对象。",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/VideoTask"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "请求无效。The request is invalid.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "API Key 缺失或无效。Missing or invalid API key. type 为 one_api_error，并带 request_id。",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "无权使用该模型、额度不足（insufficient_quota）或账号不可用。Forbidden.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "请求过于频繁。Too many requests.",
             "content": {
               "application/json": {
                 "schema": {
@@ -684,7 +1568,68 @@
             }
           },
           "404": {
-            "description": "路径或模型不存在。Path or model was not found.",
+            "description": "任务不存在或不属于这把 Key。",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          }
+        },
+        "parameters": [
+          {
+            "name": "task_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ]
+      },
+      "delete": {
+        "operationId": "cancelVideoGeneration",
+        "summary": "取消视频任务 · Cancel video",
+        "description": "停止轮询不会取消任务。调用这个方法才会取消。",
+        "tags": [
+          "videos"
+        ],
+        "responses": {
+          "200": {
+            "description": "取消结果。TODO: 取消确认与未确认时的 HTTP 状态，公开示例没有分开写。",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "additionalProperties": true
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "请求无效。The request is invalid.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "API Key 缺失或无效。Missing or invalid API key. type 为 one_api_error，并带 request_id。",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "无权使用该模型、额度不足（insufficient_quota）或账号不可用。Forbidden.",
             "content": {
               "application/json": {
                 "schema": {
@@ -709,7 +1654,6 @@
             "name": "task_id",
             "in": "path",
             "required": true,
-            "description": "创建任务时返回的 ID。",
             "schema": {
               "type": "string"
             }
@@ -717,27 +1661,28 @@
         ]
       }
     },
-    "/embeddings": {
-      "post": {
-        "operationId": "createEmbedding",
-        "summary": "创建嵌入 · Create embedding",
-        "description": "把文本换成向量。向量维度取决于模型。\n\n这是文档骨架中的形状，字段以本规格为准，直到生产 OpenAPI 替换 openapi/openapi.json。不要从本页推断价格或上游线路。",
+    "/v1/video/generations/{task_id}/content": {
+      "get": {
+        "operationId": "getVideoGenerationContent",
+        "summary": "下载视频 · Download video",
+        "description": "succeeded 之后调用。需要 API Key。响应是视频字节。",
         "tags": [
-          "embeddings"
+          "videos"
         ],
         "responses": {
           "200": {
-            "description": "嵌入向量。",
+            "description": "视频字节。",
             "content": {
-              "application/json": {
+              "application/octet-stream": {
                 "schema": {
-                  "$ref": "#/components/schemas/EmbeddingResponse"
+                  "type": "string",
+                  "contentMediaType": "application/octet-stream"
                 }
               }
             }
           },
           "400": {
-            "description": "请求无效。The request body or parameters are invalid.",
+            "description": "请求无效。The request is invalid.",
             "content": {
               "application/json": {
                 "schema": {
@@ -747,7 +1692,100 @@
             }
           },
           "401": {
-            "description": "API Key 缺失或无效。Missing or invalid API key.",
+            "description": "API Key 缺失或无效。Missing or invalid API key. type 为 one_api_error，并带 request_id。",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "无权使用该模型、额度不足（insufficient_quota）或账号不可用。Forbidden.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "请求过于频繁。Too many requests.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          }
+        },
+        "parameters": [
+          {
+            "name": "task_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ]
+      }
+    },
+    "/v1/video/generations/{task_id}/last-frame": {
+      "get": {
+        "operationId": "getVideoLastFrame",
+        "summary": "下载尾帧 · Download last frame",
+        "description": "仅当创建请求设置了 return_last_frame。",
+        "tags": [
+          "videos"
+        ],
+        "responses": {
+          "200": {
+            "description": "图片字节。",
+            "content": {
+              "application/octet-stream": {
+                "schema": {
+                  "type": "string",
+                  "contentMediaType": "image/*"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "请求无效。The request is invalid.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "API Key 缺失或无效。Missing or invalid API key. type 为 one_api_error，并带 request_id。",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "无权使用该模型、额度不足（insufficient_quota）或账号不可用。Forbidden.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "请求过于频繁。Too many requests.",
             "content": {
               "application/json": {
                 "schema": {
@@ -757,7 +1795,1000 @@
             }
           },
           "404": {
-            "description": "路径或模型不存在。Path or model was not found.",
+            "description": "这次任务没有尾帧。",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          }
+        },
+        "parameters": [
+          {
+            "name": "task_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ]
+      }
+    },
+    "/v1/video/regenerations": {
+      "post": {
+        "operationId": "createVideoRegeneration",
+        "summary": "再生视频 · Regenerate video",
+        "description": "仅 MiniMax-H3。把已成功的 768P 任务做成 2K。新 task_id 用 GET /v1/video/generations/{task_id} 查询。",
+        "tags": [
+          "videos"
+        ],
+        "responses": {
+          "200": {
+            "description": "新任务。",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/VideoTask"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "请求无效。The request is invalid.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "API Key 缺失或无效。Missing or invalid API key. type 为 one_api_error，并带 request_id。",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "无权使用该模型、额度不足（insufficient_quota）或账号不可用。Forbidden.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "请求过于频繁。Too many requests.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "source_task_not_found。",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          }
+        },
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "required": [
+                  "model",
+                  "resolution",
+                  "duration"
+                ],
+                "properties": {
+                  "model": {
+                    "type": "string",
+                    "examples": [
+                      "MiniMax-H3"
+                    ]
+                  },
+                  "resolution": {
+                    "type": "string",
+                    "examples": [
+                      "2K"
+                    ]
+                  },
+                  "duration": {
+                    "type": "integer"
+                  },
+                  "source_task_id": {
+                    "type": "string"
+                  },
+                  "content": {
+                    "type": "array",
+                    "items": {
+                      "$ref": "#/components/schemas/VideoContentItem"
+                    }
+                  }
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/v1/video/context-ir": {
+      "post": {
+        "operationId": "createVideoContextPrompt",
+        "summary": "生成视频提示词 · Create video context prompt",
+        "description": "仅 MiniMax-H3。同步返回 data.prompt。不要把响应当成可轮询的视频任务。",
+        "tags": [
+          "videos"
+        ],
+        "responses": {
+          "200": {
+            "description": "提示词。",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "data": {
+                      "type": "object",
+                      "properties": {
+                        "prompt": {
+                          "type": "string"
+                        }
+                      }
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "请求无效。The request is invalid.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "API Key 缺失或无效。Missing or invalid API key. type 为 one_api_error，并带 request_id。",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "无权使用该模型、额度不足（insufficient_quota）或账号不可用。Forbidden.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "请求过于频繁。Too many requests.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          }
+        },
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "required": [
+                  "model",
+                  "duration",
+                  "content"
+                ],
+                "properties": {
+                  "model": {
+                    "type": "string",
+                    "examples": [
+                      "MiniMax-H3"
+                    ]
+                  },
+                  "duration": {
+                    "type": "integer"
+                  },
+                  "ratio": {
+                    "type": "string"
+                  },
+                  "content": {
+                    "type": "array",
+                    "items": {
+                      "$ref": "#/components/schemas/VideoContentItem"
+                    }
+                  }
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/v1/video/enhance": {
+      "post": {
+        "operationId": "createVideoEnhancement",
+        "summary": "增强视频 · Enhance video",
+        "description": "画质增强。source_task_id 与 content 互斥。查询 GET /v1/video/enhance/{task_id}。没有取消接口。",
+        "tags": [
+          "videos"
+        ],
+        "responses": {
+          "200": {
+            "description": "任务已创建。",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/VideoTask"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "请求无效。The request is invalid.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "API Key 缺失或无效。Missing or invalid API key. type 为 one_api_error，并带 request_id。",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "无权使用该模型、额度不足（insufficient_quota）或账号不可用。Forbidden.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "请求过于频繁。Too many requests.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "502": {
+            "description": "upstream_submit_failed。",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          }
+        },
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "required": [
+                  "model",
+                  "resolution",
+                  "duration"
+                ],
+                "properties": {
+                  "model": {
+                    "type": "string",
+                    "examples": [
+                      "Video Super-Resolution"
+                    ]
+                  },
+                  "source_task_id": {
+                    "type": "string"
+                  },
+                  "content": {
+                    "type": "array",
+                    "items": {
+                      "$ref": "#/components/schemas/VideoContentItem"
+                    }
+                  },
+                  "duration": {
+                    "type": "integer",
+                    "minimum": 1,
+                    "maximum": 300
+                  },
+                  "resolution": {
+                    "type": "string"
+                  },
+                  "tool_version": {
+                    "type": "string",
+                    "enum": [
+                      "standard",
+                      "professional"
+                    ]
+                  },
+                  "scene": {
+                    "type": "string"
+                  },
+                  "bitrate_level": {
+                    "type": "string",
+                    "enum": [
+                      "low",
+                      "medium",
+                      "high"
+                    ]
+                  },
+                  "fps": {
+                    "type": "integer"
+                  }
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/v1/video/enhance/{task_id}": {
+      "get": {
+        "operationId": "getVideoEnhancement",
+        "summary": "查询增强任务 · Get enhancement",
+        "description": "终态与视频生成相同。",
+        "tags": [
+          "videos"
+        ],
+        "responses": {
+          "200": {
+            "description": "任务对象。",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/VideoTask"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "请求无效。The request is invalid.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "API Key 缺失或无效。Missing or invalid API key. type 为 one_api_error，并带 request_id。",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "无权使用该模型、额度不足（insufficient_quota）或账号不可用。Forbidden.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "请求过于频繁。Too many requests.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          }
+        },
+        "parameters": [
+          {
+            "name": "task_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ]
+      }
+    },
+    "/v1/video/enhance/{task_id}/content": {
+      "get": {
+        "operationId": "getVideoEnhancementContent",
+        "summary": "下载增强视频 · Download enhancement",
+        "description": "需要 API Key。",
+        "tags": [
+          "videos"
+        ],
+        "responses": {
+          "200": {
+            "description": "视频字节。",
+            "content": {
+              "application/octet-stream": {
+                "schema": {
+                  "type": "string",
+                  "contentMediaType": "video/mp4"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "请求无效。The request is invalid.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "API Key 缺失或无效。Missing or invalid API key. type 为 one_api_error，并带 request_id。",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "无权使用该模型、额度不足（insufficient_quota）或账号不可用。Forbidden.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "请求过于频繁。Too many requests.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          }
+        },
+        "parameters": [
+          {
+            "name": "task_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ]
+      }
+    },
+    "/api/v3/contents/generations/tasks": {
+      "post": {
+        "operationId": "createArkVideoTask",
+        "summary": "创建视频任务（v3） · Create video task (v3)",
+        "description": "与 POST /v1/video/generations 相同的 JSON。创建响应用 id，不是 task_id。",
+        "tags": [
+          "videos"
+        ],
+        "responses": {
+          "200": {
+            "description": "已创建。响应至少包含 id。TODO: 其余字段未在公开示例中锁定。",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "id": {
+                      "type": "string"
+                    }
+                  },
+                  "additionalProperties": true
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "请求无效。The request is invalid.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "API Key 缺失或无效。Missing or invalid API key. type 为 one_api_error，并带 request_id。",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "无权使用该模型、额度不足（insufficient_quota）或账号不可用。Forbidden.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "请求过于频繁。Too many requests.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          }
+        },
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/VideoGenerationRequest"
+              }
+            }
+          }
+        }
+      },
+      "get": {
+        "operationId": "listArkVideoTasks",
+        "summary": "列出 v3 视频任务 · List v3 video tasks",
+        "description": "TODO: 查询参数名未在公开示例中锁定。",
+        "tags": [
+          "videos"
+        ],
+        "responses": {
+          "200": {
+            "description": "任务列表。",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "additionalProperties": true
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "请求无效。The request is invalid.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "API Key 缺失或无效。Missing or invalid API key. type 为 one_api_error，并带 request_id。",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "无权使用该模型、额度不足（insufficient_quota）或账号不可用。Forbidden.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "请求过于频繁。Too many requests.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v3/contents/generations/tasks/{task_id}": {
+      "get": {
+        "operationId": "getArkVideoTask",
+        "summary": "查询 v3 视频任务 · Get v3 video task",
+        "description": "TODO: 查询体字段除状态字符串外未逐项锁定。终态仍是 succeeded、failed、cancelled、timeout。",
+        "tags": [
+          "videos"
+        ],
+        "responses": {
+          "200": {
+            "description": "任务对象。",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "additionalProperties": true
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "请求无效。The request is invalid.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "API Key 缺失或无效。Missing or invalid API key. type 为 one_api_error，并带 request_id。",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "无权使用该模型、额度不足（insufficient_quota）或账号不可用。Forbidden.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "请求过于频繁。Too many requests.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          }
+        },
+        "parameters": [
+          {
+            "name": "task_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            },
+            "description": "创建响应里的 id。"
+          }
+        ]
+      },
+      "delete": {
+        "operationId": "cancelArkVideoTask",
+        "summary": "取消 v3 视频任务 · Cancel v3 video task",
+        "description": "与 /v1/video 的取消对应。TODO: 未确认取消时的状态码以真实响应为准。",
+        "tags": [
+          "videos"
+        ],
+        "responses": {
+          "200": {
+            "description": "取消结果。",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "additionalProperties": true
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "请求无效。The request is invalid.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "API Key 缺失或无效。Missing or invalid API key. type 为 one_api_error，并带 request_id。",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "无权使用该模型、额度不足（insufficient_quota）或账号不可用。Forbidden.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "请求过于频繁。Too many requests.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          }
+        },
+        "parameters": [
+          {
+            "name": "task_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            },
+            "description": "创建响应里的 id。"
+          }
+        ]
+      }
+    },
+    "/api/v3/contents/generations/tasks/{task_id}/content": {
+      "get": {
+        "operationId": "getArkVideoContent",
+        "summary": "下载 v3 视频 · Download v3 video",
+        "description": "需要 API Key。",
+        "tags": [
+          "videos"
+        ],
+        "responses": {
+          "200": {
+            "description": "视频字节。",
+            "content": {
+              "application/octet-stream": {
+                "schema": {
+                  "type": "string",
+                  "contentMediaType": "application/octet-stream"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "请求无效。The request is invalid.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "API Key 缺失或无效。Missing or invalid API key. type 为 one_api_error，并带 request_id。",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "无权使用该模型、额度不足（insufficient_quota）或账号不可用。Forbidden.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "请求过于频繁。Too many requests.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          }
+        },
+        "parameters": [
+          {
+            "name": "task_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            },
+            "description": "创建响应里的 id。"
+          }
+        ]
+      }
+    },
+    "/api/v3/contents/generations/tasks/{task_id}/last-frame": {
+      "get": {
+        "operationId": "getArkVideoLastFrame",
+        "summary": "下载 v3 尾帧 · Download v3 last frame",
+        "description": "创建时请求了尾帧才有内容。",
+        "tags": [
+          "videos"
+        ],
+        "responses": {
+          "200": {
+            "description": "图片字节。",
+            "content": {
+              "application/octet-stream": {
+                "schema": {
+                  "type": "string",
+                  "contentMediaType": "image/*"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "请求无效。The request is invalid.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "API Key 缺失或无效。Missing or invalid API key. type 为 one_api_error，并带 request_id。",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "无权使用该模型、额度不足（insufficient_quota）或账号不可用。Forbidden.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "请求过于频繁。Too many requests.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          }
+        },
+        "parameters": [
+          {
+            "name": "task_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            },
+            "description": "创建响应里的 id。"
+          }
+        ]
+      }
+    },
+    "/v1/embeddings": {
+      "post": {
+        "operationId": "createEmbedding",
+        "summary": "创建嵌入 · Create embedding",
+        "description": "同步。没有一份固定的嵌入模型清单，ID 必须是这把 Key 可以调用的公开模型。",
+        "tags": [
+          "embeddings"
+        ],
+        "responses": {
+          "200": {
+            "description": "向量。",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/EmbeddingResponse"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "请求无效。The request is invalid.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "API Key 缺失或无效。Missing or invalid API key. type 为 one_api_error，并带 request_id。",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "无权使用该模型、额度不足（insufficient_quota）或账号不可用。Forbidden.",
             "content": {
               "application/json": {
                 "schema": {
@@ -783,37 +2814,33 @@
             "application/json": {
               "schema": {
                 "$ref": "#/components/schemas/EmbeddingRequest"
-              },
-              "example": {
-                "model": "your-model-id",
-                "input": "星火产业"
               }
             }
           }
         }
       }
     },
-    "/audio/speech": {
+    "/v1/engines/{model}/embeddings": {
       "post": {
-        "operationId": "createSpeech",
-        "summary": "语音合成 · Create speech",
-        "description": "文本转语音。骨架响应是一个文件 URL；生产环境也可能直接返回音频字节。\n\n这是文档骨架中的形状，字段以本规格为准，直到生产 OpenAPI 替换 openapi/openapi.json。不要从本页推断价格或上游线路。",
+        "operationId": "createEngineEmbedding",
+        "summary": "创建嵌入（旧路径） · Create embedding (legacy)",
+        "description": "与 /v1/embeddings 同一条中继。新接入把模型 ID 放在 JSON 里。",
         "tags": [
-          "audio"
+          "embeddings"
         ],
         "responses": {
           "200": {
-            "description": "合成结果。",
+            "description": "向量。",
             "content": {
               "application/json": {
                 "schema": {
-                  "$ref": "#/components/schemas/SpeechResponse"
+                  "$ref": "#/components/schemas/EmbeddingResponse"
                 }
               }
             }
           },
           "400": {
-            "description": "请求无效。The request body or parameters are invalid.",
+            "description": "请求无效。The request is invalid.",
             "content": {
               "application/json": {
                 "schema": {
@@ -823,7 +2850,7 @@
             }
           },
           "401": {
-            "description": "API Key 缺失或无效。Missing or invalid API key.",
+            "description": "API Key 缺失或无效。Missing or invalid API key. type 为 one_api_error，并带 request_id。",
             "content": {
               "application/json": {
                 "schema": {
@@ -832,8 +2859,91 @@
               }
             }
           },
-          "404": {
-            "description": "路径或模型不存在。Path or model was not found.",
+          "403": {
+            "description": "无权使用该模型、额度不足（insufficient_quota）或账号不可用。Forbidden.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "请求过于频繁。Too many requests.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          }
+        },
+        "parameters": [
+          {
+            "name": "model",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/EmbeddingRequest"
+              }
+            }
+          }
+        }
+      }
+    },
+    "/v1/audio/speech": {
+      "post": {
+        "operationId": "createSpeech",
+        "summary": "语音合成 · Create speech",
+        "description": "通用合成。成功时响应体是音频字节。speech-2.8-hd 与 speech-2.8-turbo 会在这条路径上被拒绝，请改用 /v1/t2a_v2。",
+        "tags": [
+          "audio"
+        ],
+        "responses": {
+          "200": {
+            "description": "音频字节。",
+            "content": {
+              "application/octet-stream": {
+                "schema": {
+                  "type": "string",
+                  "contentMediaType": "audio/mpeg"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "请求无效。The request is invalid.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "API Key 缺失或无效。Missing or invalid API key. type 为 one_api_error，并带 request_id。",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "无权使用该模型、额度不足（insufficient_quota）或账号不可用。Forbidden.",
             "content": {
               "application/json": {
                 "schema": {
@@ -858,38 +2968,62 @@
           "content": {
             "application/json": {
               "schema": {
-                "$ref": "#/components/schemas/SpeechRequest"
+                "type": "object",
+                "required": [
+                  "model",
+                  "input"
+                ],
+                "properties": {
+                  "model": {
+                    "type": "string",
+                    "description": "公开模型 ID，从模型广场复制。Public model ID from https://ai.xhcyai.org.",
+                    "example": "your-model-id"
+                  },
+                  "input": {
+                    "type": "string"
+                  },
+                  "voice": {
+                    "type": "string"
+                  }
+                }
               },
               "example": {
                 "model": "your-model-id",
-                "input": "欢迎使用 XHCY AI。"
+                "input": "Hello, this is a preview.",
+                "voice": "alloy"
               }
             }
           }
         }
       }
     },
-    "/audio/transcriptions": {
+    "/v1/audio/transcriptions": {
       "post": {
         "operationId": "createTranscription",
         "summary": "语音识别 · Create transcription",
-        "description": "上传音频并返回文本。长音频是否改为异步任务，待生产规格确定。\n\n这是文档骨架中的形状，字段以本规格为准，直到生产 OpenAPI 替换 openapi/openapi.json。不要从本页推断价格或上游线路。",
+        "description": "通用识别。省略 model 时按 whisper-1 处理。目录模型 Speech-to-Text 不走这里。",
         "tags": [
           "audio"
         ],
         "responses": {
           "200": {
-            "description": "识别文本。",
+            "description": "JSON。TODO: 除 text 以外的字段未锁定。",
             "content": {
               "application/json": {
                 "schema": {
-                  "$ref": "#/components/schemas/TranscriptionResponse"
+                  "type": "object",
+                  "properties": {
+                    "text": {
+                      "type": "string"
+                    }
+                  },
+                  "additionalProperties": true
                 }
               }
             }
           },
           "400": {
-            "description": "请求无效。The request body or parameters are invalid.",
+            "description": "请求无效。The request is invalid.",
             "content": {
               "application/json": {
                 "schema": {
@@ -899,7 +3033,7 @@
             }
           },
           "401": {
-            "description": "API Key 缺失或无效。Missing or invalid API key.",
+            "description": "API Key 缺失或无效。Missing or invalid API key. type 为 one_api_error，并带 request_id。",
             "content": {
               "application/json": {
                 "schema": {
@@ -908,8 +3042,8 @@
               }
             }
           },
-          "404": {
-            "description": "路径或模型不存在。Path or model was not found.",
+          "403": {
+            "description": "无权使用该模型、额度不足（insufficient_quota）或账号不可用。Forbidden.",
             "content": {
               "application/json": {
                 "schema": {
@@ -936,19 +3070,15 @@
               "schema": {
                 "type": "object",
                 "required": [
-                  "model",
                   "file"
                 ],
                 "properties": {
-                  "model": {
-                    "type": "string",
-                    "description": "公开模型 ID。从模型广场复制，不要在文档或代码仓库里写死未公开的 ID。Public model ID copied from the model plaza.",
-                    "example": "your-model-id"
-                  },
                   "file": {
                     "type": "string",
-                    "contentMediaType": "application/octet-stream",
-                    "description": "待识别的音频文件。"
+                    "contentMediaType": "application/octet-stream"
+                  },
+                  "model": {
+                    "type": "string"
                   }
                 }
               }
@@ -957,27 +3087,28 @@
         }
       }
     },
-    "/models": {
-      "get": {
-        "operationId": "listModels",
-        "summary": "列出模型 · List models",
-        "description": "返回当前 API Key 可以调用的模型 ID。给人看的介绍、价格和上下架状态在模型广场，不在这个响应里。\n\n这是文档骨架中的形状，字段以本规格为准，直到生产 OpenAPI 替换 openapi/openapi.json。不要从本页推断价格或上游线路。",
+    "/v1/audio/translations": {
+      "post": {
+        "operationId": "createTranslation",
+        "summary": "语音翻译 · Create translation",
+        "description": "与 transcriptions 同类的表单。省略 model 时按 whisper-1 处理。TODO: 额外表单字段未在公开协议页列出。",
         "tags": [
-          "models"
+          "audio"
         ],
         "responses": {
           "200": {
-            "description": "模型 ID 列表。",
+            "description": "JSON。",
             "content": {
               "application/json": {
                 "schema": {
-                  "$ref": "#/components/schemas/ModelList"
+                  "type": "object",
+                  "additionalProperties": true
                 }
               }
             }
           },
           "400": {
-            "description": "请求无效。The request body or parameters are invalid.",
+            "description": "请求无效。The request is invalid.",
             "content": {
               "application/json": {
                 "schema": {
@@ -987,7 +3118,7 @@
             }
           },
           "401": {
-            "description": "API Key 缺失或无效。Missing or invalid API key.",
+            "description": "API Key 缺失或无效。Missing or invalid API key. type 为 one_api_error，并带 request_id。",
             "content": {
               "application/json": {
                 "schema": {
@@ -996,8 +3127,896 @@
               }
             }
           },
-          "404": {
-            "description": "路径或模型不存在。Path or model was not found.",
+          "403": {
+            "description": "无权使用该模型、额度不足（insufficient_quota）或账号不可用。Forbidden.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "请求过于频繁。Too many requests.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          }
+        },
+        "requestBody": {
+          "required": true,
+          "content": {
+            "multipart/form-data": {
+              "schema": {
+                "type": "object",
+                "required": [
+                  "file"
+                ],
+                "properties": {
+                  "file": {
+                    "type": "string",
+                    "contentMediaType": "application/octet-stream"
+                  },
+                  "model": {
+                    "type": "string"
+                  }
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/v1/t2a_v2": {
+      "post": {
+        "operationId": "createSpeechSynthesis",
+        "summary": "目录语音合成 · Create catalog speech",
+        "description": "模型为 speech-2.8-hd 或 speech-2.8-turbo。stream 为 false 时返回 JSON。没有 WebSocket。",
+        "tags": [
+          "audio"
+        ],
+        "responses": {
+          "200": {
+            "description": "JSON 或流。TODO: 音频字节所在字段名未在公开示例中展开。",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "additionalProperties": true
+                }
+              },
+              "text/event-stream": {
+                "schema": {
+                  "type": "string"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "请求无效。The request is invalid.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "API Key 缺失或无效。Missing or invalid API key. type 为 one_api_error，并带 request_id。",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "无权使用该模型、额度不足（insufficient_quota）或账号不可用。Forbidden.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "请求过于频繁。Too many requests.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          }
+        },
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "required": [
+                  "model",
+                  "text",
+                  "voice_setting"
+                ],
+                "properties": {
+                  "model": {
+                    "type": "string",
+                    "enum": [
+                      "speech-2.8-hd",
+                      "speech-2.8-turbo"
+                    ]
+                  },
+                  "text": {
+                    "type": "string"
+                  },
+                  "stream": {
+                    "type": "boolean"
+                  },
+                  "voice_setting": {
+                    "type": "object",
+                    "required": [
+                      "voice_id"
+                    ],
+                    "properties": {
+                      "voice_id": {
+                        "type": "string"
+                      }
+                    }
+                  }
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/v1/t2a_async_v2": {
+      "post": {
+        "operationId": "createAsyncSpeech",
+        "summary": "异步目录语音合成 · Create async catalog speech",
+        "description": "text 与 text_file_id 二选一。然后 GET /v1/query/t2a_async_query_v2?task_id=。",
+        "tags": [
+          "audio"
+        ],
+        "responses": {
+          "200": {
+            "description": "已提交。TODO: 响应里任务 ID 的字段名以真实 JSON 为准。",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "additionalProperties": true
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "请求无效。The request is invalid.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "API Key 缺失或无效。Missing or invalid API key. type 为 one_api_error，并带 request_id。",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "无权使用该模型、额度不足（insufficient_quota）或账号不可用。Forbidden.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "请求过于频繁。Too many requests.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          }
+        },
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "required": [
+                  "model",
+                  "voice_setting"
+                ],
+                "properties": {
+                  "model": {
+                    "type": "string",
+                    "enum": [
+                      "speech-2.8-hd",
+                      "speech-2.8-turbo"
+                    ]
+                  },
+                  "text": {
+                    "type": "string"
+                  },
+                  "text_file_id": {
+                    "type": "string"
+                  },
+                  "voice_setting": {
+                    "type": "object",
+                    "properties": {
+                      "voice_id": {
+                        "type": "string"
+                      }
+                    }
+                  }
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/v1/query/t2a_async_query_v2": {
+      "get": {
+        "operationId": "getAsyncSpeech",
+        "summary": "查询异步语音合成 · Get async speech",
+        "description": "TODO: 终态枚举和音频字段名未在公开示例中展开。",
+        "tags": [
+          "audio"
+        ],
+        "responses": {
+          "200": {
+            "description": "任务 JSON。",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "additionalProperties": true
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "请求无效。The request is invalid.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "API Key 缺失或无效。Missing or invalid API key. type 为 one_api_error，并带 request_id。",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "无权使用该模型、额度不足（insufficient_quota）或账号不可用。Forbidden.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "请求过于频繁。Too many requests.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          }
+        },
+        "parameters": [
+          {
+            "name": "task_id",
+            "in": "query",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ]
+      }
+    },
+    "/v1/speech_to_text": {
+      "post": {
+        "operationId": "createSpeechRecognition",
+        "summary": "目录语音识别 · Create catalog transcription",
+        "description": "公开 ID 为 Speech-to-Text。asr-1.0 是同一产品的旧 ID。音频最大 50MB。language 是 HTTP 头，不是表单字段。",
+        "tags": [
+          "audio"
+        ],
+        "responses": {
+          "200": {
+            "description": "json、verbose_json、srt 或 vtt。stream 时为 JSON 事件。",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "additionalProperties": true
+                }
+              },
+              "text/plain": {
+                "schema": {
+                  "type": "string"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "请求无效。The request is invalid.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "API Key 缺失或无效。Missing or invalid API key. type 为 one_api_error，并带 request_id。",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "无权使用该模型、额度不足（insufficient_quota）或账号不可用。Forbidden.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "请求过于频繁。Too many requests.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          }
+        },
+        "parameters": [
+          {
+            "name": "language",
+            "in": "header",
+            "required": false,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "multipart/form-data": {
+              "schema": {
+                "type": "object",
+                "required": [
+                  "file"
+                ],
+                "properties": {
+                  "file": {
+                    "type": "string",
+                    "contentMediaType": "application/octet-stream"
+                  },
+                  "model": {
+                    "type": "string"
+                  },
+                  "response_format": {
+                    "type": "string",
+                    "enum": [
+                      "json",
+                      "verbose_json",
+                      "srt",
+                      "vtt"
+                    ]
+                  },
+                  "stream": {
+                    "type": "boolean"
+                  }
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/v1/voice_design": {
+      "post": {
+        "operationId": "designVoice",
+        "summary": "设计音色 · Design voice",
+        "description": "prompt 与 preview_text 必填。试听在同一次响应里。TODO: 试听音频的字段名未锁定。",
+        "tags": [
+          "audio"
+        ],
+        "responses": {
+          "200": {
+            "description": "设计结果。",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "additionalProperties": true
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "请求无效。The request is invalid.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "API Key 缺失或无效。Missing or invalid API key. type 为 one_api_error，并带 request_id。",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "无权使用该模型、额度不足（insufficient_quota）或账号不可用。Forbidden.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "请求过于频繁。Too many requests.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          }
+        },
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "required": [
+                  "prompt",
+                  "preview_text"
+                ],
+                "properties": {
+                  "prompt": {
+                    "type": "string"
+                  },
+                  "preview_text": {
+                    "type": "string"
+                  }
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/v1/voice_clone": {
+      "post": {
+        "operationId": "cloneVoice",
+        "summary": "克隆音色 · Clone voice",
+        "description": "file_id 来自 purpose=voice_clone 的上传。voice_id 为 8–256 字符。",
+        "tags": [
+          "audio"
+        ],
+        "responses": {
+          "200": {
+            "description": "克隆结果。TODO: 响应字段未锁定。",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "additionalProperties": true
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "请求无效。The request is invalid.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "API Key 缺失或无效。Missing or invalid API key. type 为 one_api_error，并带 request_id。",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "无权使用该模型、额度不足（insufficient_quota）或账号不可用。Forbidden.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "请求过于频繁。Too many requests.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          }
+        },
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "required": [
+                  "file_id",
+                  "voice_id"
+                ],
+                "properties": {
+                  "file_id": {
+                    "type": "string"
+                  },
+                  "voice_id": {
+                    "type": "string"
+                  },
+                  "prompt_audio": {
+                    "type": "string"
+                  },
+                  "text": {
+                    "type": "string"
+                  },
+                  "model": {
+                    "type": "string"
+                  }
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/v1/files/upload": {
+      "post": {
+        "operationId": "uploadSpeechFile",
+        "summary": "上传音频文件 · Upload speech file",
+        "description": "purpose 只接受 voice_clone、prompt_audio、t2a_async_input。响应里的 ID 在 file.file_id。",
+        "tags": [
+          "audio"
+        ],
+        "responses": {
+          "200": {
+            "description": "上传结果。",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "file": {
+                      "type": "object",
+                      "properties": {
+                        "file_id": {
+                          "type": [
+                            "string",
+                            "integer"
+                          ]
+                        }
+                      }
+                    }
+                  },
+                  "additionalProperties": true
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "请求无效。The request is invalid.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "API Key 缺失或无效。Missing or invalid API key. type 为 one_api_error，并带 request_id。",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "无权使用该模型、额度不足（insufficient_quota）或账号不可用。Forbidden.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "请求过于频繁。Too many requests.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          }
+        },
+        "requestBody": {
+          "required": true,
+          "content": {
+            "multipart/form-data": {
+              "schema": {
+                "type": "object",
+                "required": [
+                  "purpose",
+                  "file"
+                ],
+                "properties": {
+                  "purpose": {
+                    "type": "string",
+                    "enum": [
+                      "voice_clone",
+                      "prompt_audio",
+                      "t2a_async_input"
+                    ]
+                  },
+                  "file": {
+                    "type": "string",
+                    "contentMediaType": "application/octet-stream"
+                  }
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/v1/files/retrieve": {
+      "get": {
+        "operationId": "retrieveSpeechFile",
+        "summary": "读取已上传文件 · Retrieve speech file",
+        "description": "TODO: 选择文件的查询参数名没有出现在公开示例里。不要假设参数名。",
+        "tags": [
+          "audio"
+        ],
+        "responses": {
+          "200": {
+            "description": "文件元数据。",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "additionalProperties": true
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "请求无效。The request is invalid.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "API Key 缺失或无效。Missing or invalid API key. type 为 one_api_error，并带 request_id。",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "无权使用该模型、额度不足（insufficient_quota）或账号不可用。Forbidden.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "请求过于频繁。Too many requests.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/v1/files/content": {
+      "get": {
+        "operationId": "getSpeechFileContent",
+        "summary": "下载已上传文件 · Download speech file",
+        "description": "TODO: 查询参数名未在公开示例中锁定。",
+        "tags": [
+          "audio"
+        ],
+        "responses": {
+          "200": {
+            "description": "文件字节。",
+            "content": {
+              "application/octet-stream": {
+                "schema": {
+                  "type": "string",
+                  "contentMediaType": "application/octet-stream"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "请求无效。The request is invalid.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "API Key 缺失或无效。Missing or invalid API key. type 为 one_api_error，并带 request_id。",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "无权使用该模型、额度不足（insufficient_quota）或账号不可用。Forbidden.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "请求过于频繁。Too many requests.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/v1/get_voice": {
+      "post": {
+        "operationId": "listVoices",
+        "summary": "列出音色 · List voices",
+        "description": "TODO: 请求体字段没有出现在公开示例里。调用前不要发明筛选字段。",
+        "tags": [
+          "audio"
+        ],
+        "responses": {
+          "200": {
+            "description": "音色列表。",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "additionalProperties": true
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "请求无效。The request is invalid.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "API Key 缺失或无效。Missing or invalid API key. type 为 one_api_error，并带 request_id。",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "无权使用该模型、额度不足（insufficient_quota）或账号不可用。Forbidden.",
             "content": {
               "application/json": {
                 "schema": {
@@ -1025,8 +4044,13 @@
       "bearerAuth": {
         "type": "http",
         "scheme": "bearer",
-        "bearerFormat": "API Key",
-        "description": "控制台创建的 API Key。请求头：Authorization: Bearer <API_KEY>。API key from the XHCY AI console at https://ai.xhcyai.org."
+        "description": "控制台创建的 API Key。Authorization: Bearer <API_KEY>。"
+      },
+      "apiKeyHeader": {
+        "type": "apiKey",
+        "in": "header",
+        "name": "x-api-key",
+        "description": "同一把 API Key。Anthropic 客户端通常用这个头。OpenAI 兼容客户端用 Bearer。"
       }
     },
     "schemas": {
@@ -1037,16 +4061,28 @@
         ],
         "properties": {
           "message": {
-            "type": "string",
-            "description": "给人读的错误说明。"
+            "type": "string"
           },
           "type": {
             "type": "string",
-            "description": "错误类别，例如 authentication_error 或 invalid_request_error。完整枚举待生产规格确定。"
+            "description": "令牌失败时为 one_api_error。转发失败时为 upstream_error。平台参数错误时见各接口的 error.code。"
+          },
+          "param": {
+            "type": "string"
           },
           "code": {
-            "type": "string",
-            "description": "稳定错误码。骨架不锁定枚举。"
+            "description": "稳定错误码。令牌校验失败时通常省略。",
+            "oneOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ]
           }
         }
       },
@@ -1058,12 +4094,16 @@
         "properties": {
           "error": {
             "$ref": "#/components/schemas/ErrorObject"
+          },
+          "request_id": {
+            "type": "string",
+            "description": "令牌校验失败时出现。TODO: 并非每个转发错误都带这个顶层字段。"
           }
         }
       },
       "Usage": {
         "type": "object",
-        "description": "Token 计数，用于观察用量。不含价格。Prices are on the model plaza, not in this object.",
+        "description": "Token 计数，不是价格。Prices are on the model plaza.",
         "properties": {
           "prompt_tokens": {
             "type": "integer",
@@ -1076,29 +4116,77 @@
           "total_tokens": {
             "type": "integer",
             "minimum": 0
+          },
+          "prompt_tokens_details": {
+            "type": "object",
+            "properties": {
+              "cached_tokens": {
+                "type": "integer",
+                "minimum": 0
+              },
+              "cached_creation_tokens": {
+                "type": "integer",
+                "minimum": 0,
+                "description": "缓存写入 token。TODO: 客户端看到的 prompt_tokens 是否已扣除缓存桶，需对照真实响应。"
+              }
+            }
+          },
+          "completion_tokens_details": {
+            "type": "object",
+            "properties": {
+              "reasoning_tokens": {
+                "type": "integer",
+                "minimum": 0
+              },
+              "accepted_prediction_tokens": {
+                "type": "integer",
+                "minimum": 0
+              },
+              "rejected_prediction_tokens": {
+                "type": "integer",
+                "minimum": 0
+              }
+            }
           }
         }
       },
       "ChatMessage": {
         "type": "object",
         "required": [
-          "role",
-          "content"
+          "role"
         ],
         "properties": {
           "role": {
             "type": "string",
-            "enum": [
-              "system",
-              "user",
-              "assistant"
-            ],
-            "example": "user"
+            "description": "system、user、assistant 或 tool。"
           },
           "content": {
-            "type": "string",
-            "description": "骨架只描述纯文本。多模态 content parts 待生产规格补充。",
-            "example": "你好"
+            "description": "字符串，或模型支持图像时的片段数组。",
+            "oneOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "array",
+                "items": {
+                  "type": "object",
+                  "additionalProperties": true
+                }
+              }
+            ]
+          },
+          "name": {
+            "type": "string"
+          },
+          "tool_calls": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "additionalProperties": true
+            }
+          },
+          "tool_call_id": {
+            "type": "string"
           }
         }
       },
@@ -1111,7 +4199,7 @@
         "properties": {
           "model": {
             "type": "string",
-            "description": "公开模型 ID。从模型广场复制，不要在文档或代码仓库里写死未公开的 ID。Public model ID copied from the model plaza.",
+            "description": "公开模型 ID，从模型广场复制。Public model ID from https://ai.xhcyai.org.",
             "example": "your-model-id"
           },
           "messages": {
@@ -1123,37 +4211,81 @@
           },
           "stream": {
             "type": "boolean",
-            "default": false,
-            "description": "为 true 时响应为 text/event-stream，而不是单个 JSON 对象。"
+            "default": false
+          },
+          "stream_options": {
+            "type": "object",
+            "properties": {
+              "include_usage": {
+                "type": "boolean"
+              }
+            }
           },
           "temperature": {
-            "type": "number",
-            "description": "采样温度。是否生效取决于模型。"
+            "type": "number"
+          },
+          "top_p": {
+            "type": "number"
           },
           "max_tokens": {
             "type": "integer",
-            "minimum": 1,
-            "description": "生成长度上限。是否生效取决于模型。"
+            "minimum": 1
+          },
+          "max_completion_tokens": {
+            "type": "integer",
+            "minimum": 1
+          },
+          "n": {
+            "type": "integer",
+            "minimum": 1
+          },
+          "stop": {},
+          "tools": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "additionalProperties": true
+            }
+          },
+          "tool_choice": {},
+          "response_format": {
+            "type": "object",
+            "additionalProperties": true
+          },
+          "thinking": {
+            "type": "object",
+            "description": "模型支持思考时使用。type 为 enabled，并给出 budget_tokens。",
+            "properties": {
+              "type": {
+                "type": "string"
+              },
+              "budget_tokens": {
+                "type": "integer"
+              }
+            }
+          },
+          "reasoning_effort": {
+            "type": "string"
+          },
+          "user": {
+            "type": "string"
           }
         }
       },
       "ChatCompletion": {
         "type": "object",
-        "required": [
-          "id",
-          "choices"
-        ],
         "properties": {
           "id": {
             "type": "string"
           },
           "object": {
             "type": "string",
-            "example": "chat.completion"
+            "examples": [
+              "chat.completion"
+            ]
           },
           "created": {
-            "type": "integer",
-            "description": "Unix 时间戳（秒）。"
+            "type": "integer"
           },
           "model": {
             "type": "string"
@@ -1185,14 +4317,16 @@
       },
       "ChatCompletionChunk": {
         "type": "object",
-        "description": "SSE 的 data 负载。流以单独一行 data: [DONE] 结束。",
+        "description": "SSE data 负载。流以单独一行 data: [DONE] 结束。",
         "properties": {
           "id": {
             "type": "string"
           },
           "object": {
             "type": "string",
-            "example": "chat.completion.chunk"
+            "examples": [
+              "chat.completion.chunk"
+            ]
           },
           "choices": {
             "type": "array",
@@ -1204,14 +4338,7 @@
                 },
                 "delta": {
                   "type": "object",
-                  "properties": {
-                    "role": {
-                      "type": "string"
-                    },
-                    "content": {
-                      "type": "string"
-                    }
-                  }
+                  "additionalProperties": true
                 },
                 "finish_reason": {
                   "type": [
@@ -1221,6 +4348,9 @@
                 }
               }
             }
+          },
+          "usage": {
+            "$ref": "#/components/schemas/Usage"
           }
         }
       },
@@ -1234,42 +4364,49 @@
         "properties": {
           "model": {
             "type": "string",
-            "description": "公开模型 ID。从模型广场复制，不要在文档或代码仓库里写死未公开的 ID。Public model ID copied from the model plaza.",
+            "description": "公开模型 ID，从模型广场复制。Public model ID from https://ai.xhcyai.org.",
             "example": "your-model-id"
           },
           "max_tokens": {
             "type": "integer",
-            "minimum": 1,
-            "example": 256
+            "minimum": 1
           },
           "messages": {
             "type": "array",
             "minItems": 1,
             "items": {
               "type": "object",
-              "required": [
-                "role",
-                "content"
-              ],
-              "properties": {
-                "role": {
-                  "type": "string",
-                  "enum": [
-                    "user",
-                    "assistant"
-                  ],
-                  "example": "user"
-                },
-                "content": {
-                  "type": "string",
-                  "example": "你好"
-                }
-              }
+              "additionalProperties": true
             }
           },
           "system": {
-            "type": "string",
-            "description": "可选系统提示。"
+            "description": "字符串或文本块数组。",
+            "oneOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "array",
+                "items": {
+                  "type": "object"
+                }
+              }
+            ]
+          },
+          "thinking": {
+            "type": "object",
+            "additionalProperties": true
+          },
+          "tools": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "additionalProperties": true
+            }
+          },
+          "tool_choice": {
+            "type": "object",
+            "additionalProperties": true
           },
           "stream": {
             "type": "boolean",
@@ -1285,14 +4422,22 @@
           },
           "type": {
             "type": "string",
-            "example": "message"
+            "examples": [
+              "message"
+            ]
           },
           "role": {
             "type": "string",
-            "example": "assistant"
+            "examples": [
+              "assistant"
+            ]
           },
-          "model": {
-            "type": "string"
+          "content": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "additionalProperties": true
+            }
           },
           "stop_reason": {
             "type": [
@@ -1300,37 +4445,20 @@
               "null"
             ]
           },
-          "content": {
-            "type": "array",
-            "items": {
-              "type": "object",
-              "properties": {
-                "type": {
-                  "type": "string",
-                  "example": "text"
-                },
-                "text": {
-                  "type": "string"
-                }
-              }
-            }
-          },
           "usage": {
             "type": "object",
             "properties": {
               "input_tokens": {
-                "type": "integer",
-                "minimum": 0
+                "type": "integer"
               },
               "output_tokens": {
-                "type": "integer",
-                "minimum": 0
+                "type": "integer"
               }
             }
           }
         }
       },
-      "GenerateContentRequest": {
+      "GeminiRequest": {
         "type": "object",
         "required": [
           "contents"
@@ -1338,24 +4466,37 @@
         "properties": {
           "contents": {
             "type": "array",
-            "minItems": 1,
             "items": {
               "type": "object",
               "properties": {
                 "role": {
                   "type": "string",
-                  "example": "user"
+                  "description": "user 或 model。"
                 },
                 "parts": {
                   "type": "array",
                   "items": {
                     "type": "object",
-                    "properties": {
-                      "text": {
-                        "type": "string",
-                        "example": "你好"
-                      }
-                    }
+                    "additionalProperties": true
+                  }
+                }
+              }
+            }
+          },
+          "generationConfig": {
+            "type": "object",
+            "properties": {
+              "maxOutputTokens": {
+                "type": "integer"
+              },
+              "thinkingConfig": {
+                "type": "object",
+                "properties": {
+                  "thinkingBudget": {
+                    "type": "integer"
+                  },
+                  "includeThoughts": {
+                    "type": "boolean"
                   }
                 }
               }
@@ -1363,7 +4504,7 @@
           }
         }
       },
-      "GenerateContentResponse": {
+      "GeminiResponse": {
         "type": "object",
         "properties": {
           "candidates": {
@@ -1374,76 +4515,20 @@
                 "content": {
                   "type": "object",
                   "properties": {
-                    "role": {
-                      "type": "string",
-                      "example": "model"
-                    },
                     "parts": {
                       "type": "array",
                       "items": {
                         "type": "object",
-                        "properties": {
-                          "text": {
-                            "type": "string"
-                          }
-                        }
+                        "additionalProperties": true
                       }
+                    },
+                    "role": {
+                      "type": "string"
                     }
                   }
                 }
               }
             }
-          }
-        }
-      },
-      "AsyncTask": {
-        "type": "object",
-        "required": [
-          "id",
-          "status"
-        ],
-        "description": "图像和视频任务的骨架对象。状态枚举是文档约定，生产规格可以替换字段名，但应保持创建、轮询、结果、失败这四步。",
-        "properties": {
-          "id": {
-            "type": "string",
-            "description": "轮询用的任务 ID。",
-            "example": "task_example"
-          },
-          "object": {
-            "type": "string",
-            "example": "image.generation"
-          },
-          "status": {
-            "type": "string",
-            "enum": [
-              "queued",
-              "processing",
-              "succeeded",
-              "failed"
-            ],
-            "description": "queued 已接受，processing 进行中，succeeded 可读取 result，failed 读取 error。"
-          },
-          "result": {
-            "type": "object",
-            "description": "status 为 succeeded 时出现。",
-            "properties": {
-              "url": {
-                "type": "string",
-                "format": "uri",
-                "description": "结果文件地址。"
-              }
-            }
-          },
-          "error": {
-            "description": "status 为 failed 时出现。",
-            "oneOf": [
-              {
-                "$ref": "#/components/schemas/ErrorObject"
-              },
-              {
-                "type": "null"
-              }
-            ]
           }
         }
       },
@@ -1456,22 +4541,210 @@
         "properties": {
           "model": {
             "type": "string",
-            "description": "公开模型 ID。从模型广场复制，不要在文档或代码仓库里写死未公开的 ID。Public model ID copied from the model plaza.",
+            "description": "公开模型 ID，从模型广场复制。Public model ID from https://ai.xhcyai.org.",
             "example": "your-model-id"
           },
           "prompt": {
-            "type": "string",
-            "example": "一只在书桌前的纸鹤"
-          },
-          "n": {
-            "type": "integer",
-            "minimum": 1,
-            "description": "生成张数。是否支持取决于模型。"
+            "type": "string"
           },
           "size": {
             "type": "string",
-            "description": "尺寸标记。合法值取决于模型，骨架不列举。",
-            "example": "1024x1024"
+            "description": "模型不接受时返回 400 size_not_supported。不要在规格里抄一份尺寸总表。"
+          },
+          "n": {
+            "type": "integer",
+            "description": "超出该模型范围时返回 400 n_not_within_range。"
+          },
+          "image": {
+            "description": "可选参考图。字符串或字符串数组，公网 URL 或 base64 / data URL。",
+            "oneOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "array",
+                "items": {
+                  "type": "string"
+                }
+              }
+            ]
+          },
+          "images": {
+            "description": "部分模型在省略 image 时接受的别名。",
+            "oneOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "array",
+                "items": {
+                  "type": "string"
+                }
+              }
+            ]
+          },
+          "aspect_ratio": {
+            "type": "string"
+          },
+          "image_size": {
+            "type": "string"
+          },
+          "quality": {
+            "type": "string"
+          },
+          "background": {
+            "type": "string"
+          },
+          "output_format": {
+            "type": "string"
+          },
+          "output_compression": {
+            "type": "integer"
+          },
+          "moderation": {
+            "type": "string"
+          },
+          "complexity": {
+            "type": "string"
+          },
+          "response_format": {
+            "type": "string",
+            "description": "url 或 b64_json。只接受 url 的模型返回 response_format_not_supported。"
+          },
+          "style": {
+            "type": "string"
+          },
+          "user": {
+            "type": "string"
+          },
+          "async": {
+            "type": "boolean",
+            "default": false,
+            "description": "true 时改为任务，响应没有图片。队列关闭时返回 400 async_generation_disabled。"
+          },
+          "return_thought_signature": {
+            "type": "boolean",
+            "description": "true 时响应包含 data[].thought_signature。不能与 async true 同用。"
+          },
+          "thought_signature": {
+            "type": "string",
+            "description": "继续同一次编辑的不透明令牌。"
+          }
+        },
+        "example": {
+          "model": "your-model-id",
+          "prompt": "A mountain lake at sunrise",
+          "size": "1024x1024",
+          "n": 1
+        }
+      },
+      "ImageResult": {
+        "type": "object",
+        "properties": {
+          "created": {
+            "type": "integer"
+          },
+          "data": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {
+                "url": {
+                  "type": "string",
+                  "description": "平台链接，GET /v1/images/content/{token}。下载时不要带 API Key。"
+                },
+                "b64_json": {
+                  "type": "string"
+                },
+                "thought_signature": {
+                  "type": "string"
+                }
+              }
+            }
+          }
+        }
+      },
+      "ImageTask": {
+        "type": "object",
+        "properties": {
+          "task_id": {
+            "type": "string"
+          },
+          "status": {
+            "type": "string",
+            "description": "进行中：queued、submitted、processing。终态：succeeded、failed、timeout、cancelled。"
+          },
+          "model": {
+            "type": "string"
+          },
+          "created_at": {
+            "type": "integer"
+          },
+          "updated_at": {
+            "type": "integer"
+          },
+          "progress": {
+            "type": "integer"
+          },
+          "message": {
+            "type": "string"
+          },
+          "content": {
+            "type": "object",
+            "properties": {
+              "url": {
+                "type": "string",
+                "description": "succeeded 时指向 GET /v1/images/tasks/{task_id}/content。"
+              }
+            }
+          },
+          "error": {
+            "description": "TODO: 失败任务上错误对象的字段名以真实响应为准。",
+            "type": "object",
+            "additionalProperties": true
+          }
+        }
+      },
+      "VideoContentItem": {
+        "type": "object",
+        "required": [
+          "type"
+        ],
+        "properties": {
+          "type": {
+            "type": "string",
+            "description": "text、image_url、video_url 或 audio_url。"
+          },
+          "text": {
+            "type": "string"
+          },
+          "role": {
+            "type": "string",
+            "description": "first_frame、last_frame、reference_image、reference_video、reference_audio 或 base_video。"
+          },
+          "image_url": {
+            "type": "object",
+            "properties": {
+              "url": {
+                "type": "string"
+              }
+            }
+          },
+          "video_url": {
+            "type": "object",
+            "properties": {
+              "url": {
+                "type": "string"
+              }
+            }
+          },
+          "audio_url": {
+            "type": "object",
+            "properties": {
+              "url": {
+                "type": "string"
+              }
+            }
           }
         }
       },
@@ -1479,22 +4752,109 @@
         "type": "object",
         "required": [
           "model",
-          "prompt"
+          "content",
+          "resolution",
+          "duration"
         ],
+        "description": "未知字段返回 400，不会被忽略。各公开模型 ID 的取值见视频指南。",
         "properties": {
           "model": {
             "type": "string",
-            "description": "公开模型 ID。从模型广场复制，不要在文档或代码仓库里写死未公开的 ID。Public model ID copied from the model plaza.",
+            "description": "公开模型 ID，从模型广场复制。Public model ID from https://ai.xhcyai.org.",
             "example": "your-model-id"
           },
-          "prompt": {
-            "type": "string",
-            "example": "海边灯塔，缓慢推近"
+          "content": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/VideoContentItem"
+            }
+          },
+          "resolution": {
+            "type": "string"
           },
           "duration": {
-            "type": "number",
-            "exclusiveMinimum": 0,
-            "description": "时长（秒）。是否支持以及上限取决于模型，骨架不设上限。"
+            "type": "integer",
+            "description": "整秒。"
+          },
+          "ratio": {
+            "type": "string"
+          },
+          "style_preset": {
+            "type": "integer"
+          },
+          "speed": {
+            "type": "integer",
+            "description": "MiniMax-H3-Manju 接受 1 或 2，但不会改变成片。"
+          },
+          "seed": {
+            "type": "integer"
+          },
+          "generate_audio": {
+            "type": "boolean"
+          },
+          "enhance_prompt": {
+            "type": "boolean"
+          },
+          "watermark": {
+            "type": "boolean"
+          },
+          "return_last_frame": {
+            "type": "boolean"
+          },
+          "priority": {
+            "type": "integer"
+          },
+          "execution_expires_after": {
+            "type": "integer"
+          },
+          "service_tier": {
+            "type": "string",
+            "description": "只接受 default。"
+          },
+          "tools": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "additionalProperties": true
+            }
+          }
+        },
+        "example": {
+          "model": "your-model-id",
+          "resolution": "1080P",
+          "duration": 5,
+          "ratio": "16:9",
+          "content": [
+            {
+              "type": "text",
+              "text": "A spaceship leaves orbit at sunrise"
+            }
+          ]
+        }
+      },
+      "VideoTask": {
+        "type": "object",
+        "properties": {
+          "task_id": {
+            "type": "string"
+          },
+          "status": {
+            "type": "string",
+            "description": "终态：succeeded、failed、cancelled、timeout。其他值表示继续查询。"
+          },
+          "content": {
+            "type": "object",
+            "properties": {
+              "url": {
+                "type": "string"
+              },
+              "last_frame_url": {
+                "type": "string"
+              }
+            }
+          },
+          "tool_version": {
+            "type": "string"
           }
         }
       },
@@ -1507,15 +4867,13 @@
         "properties": {
           "model": {
             "type": "string",
-            "description": "公开模型 ID。从模型广场复制，不要在文档或代码仓库里写死未公开的 ID。Public model ID copied from the model plaza.",
+            "description": "公开模型 ID，从模型广场复制。Public model ID from https://ai.xhcyai.org.",
             "example": "your-model-id"
           },
           "input": {
-            "description": "一条文本，或一个文本数组。",
             "oneOf": [
               {
-                "type": "string",
-                "example": "星火产业"
+                "type": "string"
               },
               {
                 "type": "array",
@@ -1524,6 +4882,12 @@
                 }
               }
             ]
+          },
+          "encoding_format": {
+            "type": "string"
+          },
+          "dimensions": {
+            "type": "integer"
           }
         }
       },
@@ -1532,10 +4896,9 @@
         "properties": {
           "object": {
             "type": "string",
-            "example": "list"
-          },
-          "model": {
-            "type": "string"
+            "examples": [
+              "list"
+            ]
           },
           "data": {
             "type": "array",
@@ -1544,7 +4907,9 @@
               "properties": {
                 "object": {
                   "type": "string",
-                  "example": "embedding"
+                  "examples": [
+                    "embedding"
+                  ]
                 },
                 "index": {
                   "type": "integer"
@@ -1558,48 +4923,41 @@
               }
             }
           },
+          "model": {
+            "type": "string"
+          },
           "usage": {
             "$ref": "#/components/schemas/Usage"
           }
         }
       },
-      "SpeechRequest": {
-        "type": "object",
-        "required": [
-          "model",
-          "input"
-        ],
-        "properties": {
-          "model": {
-            "type": "string",
-            "description": "公开模型 ID。从模型广场复制，不要在文档或代码仓库里写死未公开的 ID。Public model ID copied from the model plaza.",
-            "example": "your-model-id"
-          },
-          "input": {
-            "type": "string",
-            "example": "欢迎使用 XHCY AI。"
-          },
-          "voice": {
-            "type": "string",
-            "description": "音色 ID。合法值见模型广场中该模型的说明。骨架不列举音色表。"
-          }
-        }
-      },
-      "SpeechResponse": {
-        "type": "object",
-        "description": "骨架用 URL 表示结果。生产响应也可能直接返回音频字节。",
-        "properties": {
-          "url": {
-            "type": "string",
-            "format": "uri"
-          }
-        }
-      },
-      "TranscriptionResponse": {
+      "Model": {
         "type": "object",
         "properties": {
-          "text": {
+          "id": {
             "type": "string"
+          },
+          "object": {
+            "type": "string",
+            "examples": [
+              "model"
+            ]
+          },
+          "created": {
+            "type": "integer"
+          },
+          "owned_by": {
+            "type": "string",
+            "description": "归属字符串。不要用它判断线路。"
+          },
+          "root": {
+            "type": "string"
+          },
+          "parent": {
+            "type": [
+              "string",
+              "null"
+            ]
           }
         }
       },
@@ -1608,25 +4966,14 @@
         "properties": {
           "object": {
             "type": "string",
-            "example": "list"
+            "examples": [
+              "list"
+            ]
           },
           "data": {
             "type": "array",
             "items": {
-              "type": "object",
-              "required": [
-                "id"
-              ],
-              "properties": {
-                "id": {
-                  "type": "string",
-                  "description": "可填进 model 字段的公开模型 ID。"
-                },
-                "object": {
-                  "type": "string",
-                  "example": "model"
-                }
-              }
+              "$ref": "#/components/schemas/Model"
             }
           }
         }

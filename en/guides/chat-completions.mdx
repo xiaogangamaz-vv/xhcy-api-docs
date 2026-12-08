@@ -1,38 +1,49 @@
 ---
 title: "Chat completions"
 sidebarTitle: "Chat completions"
-description: "POST /chat/completions returns JSON, or SSE when stream is true."
-keywords: ["chat completions", "SSE", "messages"]
+description: "Send messages with POST /v1/chat/completions. The default response is one JSON object. stream true switches to SSE."
+keywords: ["chat completions", "SSE", "messages", "tools"]
 icon: "comments"
 ---
 
-<Info>
-  Short English mirror of the Chinese outline. Deep parameter tables are still TODO in both languages.
-</Info>
+Chat Completions is the path for multi-turn chat and one-shot text. Every chat model on the plaza uses this endpoint. Change models by changing `model`.
 
-Chat completions cover multi-turn conversation and one-shot text. Call `POST https://ai.xhcyai.org/v1/chat/completions`.
+```text
+POST https://ai.xhcyai.org/v1/chat/completions
+```
 
-## Minimum request
+Copyable curl, Python, Node, and OpenAI SDK samples are on [developer setup](/en/quickstart/developers).
 
-| Field | Role |
-| --- | --- |
-| `model` | Public model ID from the model plaza |
-| `messages` | Ordered `system`, `user`, and `assistant` messages |
-| `stream` | Optional. `true` switches the response to SSE |
+## Request
 
-In this scaffold, `messages[].content` is a string. Multimodal parts are not in the spec yet.
+| Field | Required | Role |
+| --- | --- | --- |
+| `model` | Required | Public model ID from the model plaza |
+| `messages` | Required | Messages in order. `role` is `system`, `user`, `assistant`, or `tool` |
+| `stream` | Optional | Defaults to `false`. `true` switches the response to SSE |
+| `temperature` | Optional | Sampling temperature. A model that rejects it fails the request |
+| `max_tokens` | Optional | Output-token cap. You can send `max_completion_tokens` instead |
+| `tools` | Optional | Use when the model supports tool calls. Pair with `tool_choice` |
+| `thinking` | Optional | Use when the model supports thinking. Set `type` to `enabled` and send `budget_tokens` |
+| `response_format` | Optional | For example `{"type":"json_object"}`. An unsupported model rejects the request |
+| `stream_options.include_usage` | Optional | When `true`, ask for `usage` at the end of the stream |
 
-{/* TODO: Document multimodal content, tool calls, and per-model parameters. Do not add prices. */}
+`messages[].content` can be a string. When the model accepts images, it can be an array of parts, such as `{"type":"text","text":"..."}` or an `image_url` part. A model that does not accept that shape rejects the request.
+
+The same chat models are also available through [Anthropic Messages](/en/guides/anthropic-messages) and [Gemini generateContent](/en/guides/gemini-generate-content). The model ID stays the same.
+
+`POST /v1/completions` still accepts a legacy `prompt` completion. New integrations should use Chat Completions. `POST /v1/moderations` accepts `input`. If you omit `model`, the call is treated as `text-moderation-stable`. Neither path is the main plaza flow.
+
+{/* TODO: The OpenAI Responses API (POST /v1/responses) is not wired. Do not integrate against that path. */}
 
 ## Read the response
 
-- `stream` omitted or `false`: read `choices[0].message.content`.
-- `stream` `true`: read `choices[].delta.content` until `data: [DONE]`.
+- `stream` omitted or `false`: read `choices[0].message.content`. The stop reason is `finish_reason`.
+- `stream` `true`: read `choices[].delta.content` from each event until `data: [DONE]`.
+- Tool calls are in `message.tool_calls`, or `delta.tool_calls` on a stream. If the model did not call a tool, those fields are absent.
 
-`usage` is explained on [developer setup](/en/quickstart/developers). Copyable curl, Python, and Node samples are on that page too.
+Usage is in `usage`. Field meanings, error codes, and quota reservation are on [developer setup](/en/quickstart/developers).
 
 ## API reference
 
 [Create chat completion](/en/api-reference/chat/create-chat-completion)
-
-Other protocol shapes: [Anthropic Messages](/en/guides/anthropic-messages), [Gemini generateContent](/en/guides/gemini-generate-content).

@@ -1,44 +1,61 @@
 ---
 title: "Gemini generateContent"
 sidebarTitle: "generateContent"
-description: "Call POST /models/{model}:generateContent with a Gemini generateContent request."
-keywords: ["generateContent", "Gemini"]
+description: "Call POST /v1beta/models/{model}:generateContent. This path is not under /v1."
+keywords: ["generateContent", "Gemini", "v1beta"]
 icon: "star"
 ---
 
-<Info>
-  Short English mirror of the Chinese outline. Deep parameter tables are still TODO in both languages.
-</Info>
-
-If your program already builds Gemini `generateContent` requests, call:
+Every chat model can be called with Gemini `generateContent`. The model ID is in the path, not in the JSON body. The base URL is the site origin `https://ai.xhcyai.org`, not `https://ai.xhcyai.org/v1`.
 
 ```text
-POST https://ai.xhcyai.org/v1/models/{model}:generateContent
+POST https://ai.xhcyai.org/v1beta/models/{model}:generateContent
 ```
 
-Replace `{model}` with a public model ID from the plaza. The ID is in the path, not in the JSON body.
+Replace `{model}` with a public model ID from the plaza. An unsupported action returns 400 with the message `unsupported gemini method`.
+
+```bash
+curl "https://ai.xhcyai.org/v1beta/models/your-model-id:generateContent" \
+  -H "Content-Type: application/json" \
+  -H "Authorization: Bearer $XHCY_API_KEY" \
+  -d '{
+    "contents": [
+      {"role": "user", "parts": [{"text": "Explain this endpoint in a few words"}]}
+    ]
+  }'
+```
 
 ## Request body
 
-`contents` is a list of turns. Each item has `role` and `parts`. This scaffold only describes `parts[].text`.
+| Field | Required | Role |
+| --- | --- | --- |
+| `contents` | Required | Turns. Each item has `role` (`user` or `model`) and `parts` |
+| `parts[].text` | Typical | Text part |
+| `parts[].inlineData` | Optional | Image data when the model accepts an image |
+| `generationConfig.maxOutputTokens` | Optional | Maximum output tokens |
+| `generationConfig.thinkingConfig` | Optional | `thinkingBudget` and `includeThoughts` |
 
 ```json
 {
   "contents": [
-    {
-      "role": "user",
-      "parts": [{ "text": "Hello" }]
-    }
-  ]
+    {"role": "user", "parts": [{"text": "Hello"}]}
+  ],
+  "generationConfig": {
+    "thinkingConfig": {"thinkingBudget": 128, "includeThoughts": true}
+  }
 }
 ```
 
-{/* TODO: Document systemInstruction, generation config, safety settings, and multimodal parts. */}
+{/* TODO: The public protocol page does not state which systemInstruction and safety-setting fields are accepted. Confirm with a minimal request before copying a full config from another platform. */}
+
+## Streaming
+
+`POST /v1beta/models/{model}:streamGenerateContent` returns SSE. You can also call generateContent with the query `alt=sse`. Incremental text stays in `candidates[].content.parts[].text`.
 
 ## Read the response
 
-Text is in `candidates[].content.parts[].text`.
+Text is in `candidates[].content.parts[].text`. Auth and relay errors are on [developer setup](/en/quickstart/developers).
 
 ## API reference
 
-[generateContent](/en/api-reference/gemini/generate-content)
+[Generate content](/en/api-reference/gemini/generate-content) · [Stream generate content](/en/api-reference/gemini/stream-generate-content)

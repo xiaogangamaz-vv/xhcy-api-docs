@@ -1,46 +1,153 @@
 ---
 title: "Audio"
 sidebarTitle: "Audio"
-description: "Speech synthesis is POST /audio/speech. Transcription is POST /audio/transcriptions."
-keywords: ["TTS", "ASR", "audio"]
+description: "OpenAI-shaped speech and transcription use /v1/audio. Catalog speech models use /v1/t2a_v2 and /v1/speech_to_text."
+keywords: ["TTS", "ASR", "audio", "t2a", "speech"]
 icon: "headphones"
 ---
 
-<Info>
-  Short English mirror of the Chinese outline. Deep parameter tables are still TODO in both languages.
-</Info>
+Audio uses two entrances, split by model ID. A catalog speech model sent to the other path is rejected. Prices are on the [model plaza](https://ai.xhcyai.org), not on this page.
 
-Audio currently has two synchronous endpoints. Whether long audio becomes an async task is not in the spec yet.
+## OpenAI-shaped routes
 
-## Text to speech
+`POST /v1/audio/speech` is generic text-to-speech. On success the body is audio bytes, not JSON. Write it to a file.
 
-`POST /audio/speech`
+```bash
+curl https://ai.xhcyai.org/v1/audio/speech \
+  -H "Authorization: Bearer $XHCY_API_KEY" \
+  -H "Content-Type: application/json" \
+  -d '{
+    "model": "your-model-id",
+    "input": "Hello, this is a preview.",
+    "voice": "alloy"
+  }' \
+  --output speech.mp3
+```
+
+`speech-2.8-hd` and `speech-2.8-turbo` are rejected on this path. Use `/v1/t2a_v2` below.
+
+`POST /v1/audio/transcriptions` is generic transcription, as `multipart/form-data`. If you omit `model`, the call is treated as `whisper-1`. The response is JSON.
+
+```bash
+curl https://ai.xhcyai.org/v1/audio/transcriptions \
+  -H "Authorization: Bearer $XHCY_API_KEY" \
+  -F "file=@audio.mp3" \
+  -F "model=your-model-id"
+```
+
+`POST /v1/audio/translations` uses the same kind of form. Omitting `model` also uses `whisper-1`.
+
+{/* TODO: The public protocol does not list every field beyond model, input, and voice on /v1/audio/speech, or beyond file and model on transcriptions. Do not add keys such as timestamp_granularities unless that model's plaza card says it accepts them. */}
+
+Catalog recognition models do not use this path. `Speech-to-Text` and `asr-1.0` use `POST /v1/speech_to_text`.
+
+## Catalog speech synthesis
+
+The public model IDs are `speech-2.8-hd` and `speech-2.8-turbo`.
+
+Synchronous:
+
+```bash
+curl https://ai.xhcyai.org/v1/t2a_v2 \
+  -H "Authorization: Bearer $XHCY_API_KEY" \
+  -H "Content-Type: application/json" \
+  -d '{
+    "model": "speech-2.8-hd",
+    "text": "Hello from the studio.",
+    "stream": false,
+    "voice_setting": {"voice_id": "your-voice-id"}
+  }'
+```
 
 | Field | Role |
 | --- | --- |
-| `model` | Speech model ID from the model plaza |
-| `input` | Text to speak |
-| `voice` | Optional voice ID. Allowed values are on that model's plaza card |
+| `model` | `speech-2.8-hd` or `speech-2.8-turbo` |
+| `text` | Required for sync. Fewer than 10000 Unicode code points |
+| `voice_setting.voice_id` | Required. Missing it returns 400 |
+| `stream` | Sync only. `true` returns a stream |
 
-The scaffold response is JSON with a `url`. Production may return audio bytes instead. Trust the API reference and the response headers you actually receive.
+There is no WebSocket.
 
-[Create speech](/en/api-reference/audio/create-speech)
+Async is `POST /v1/t2a_async_v2`. The body matches sync, except `text` and `text_file_id` are mutually exclusive. Async text is at most 50000 code points. `text_file_id` must be a file this key uploaded with `purpose=t2a_async_input`. Then query:
 
-## Speech to text
+```bash
+curl "https://ai.xhcyai.org/v1/query/t2a_async_query_v2?task_id=TASK_ID" \
+  -H "Authorization: Bearer $XHCY_API_KEY"
+```
 
-`POST /audio/transcriptions` as `multipart/form-data`.
+{/* TODO: Public examples do not name the JSON property that carries sync audio bytes, or the terminal statuses for the async query. Print the full JSON before you pick a key. */}
+
+## Catalog speech recognition
+
+`POST /v1/speech_to_text` is `multipart/form-data`. The public ID is `Speech-to-Text`. `asr-1.0` is the same product for older clients, not a second catalog row.
+
+Audio is at most 50MB. A larger body returns 400 with the message `audio file is too large` before the model is read.
 
 | Field | Role |
 | --- | --- |
-| `model` | Transcription model ID from the model plaza |
-| `file` | Audio file |
+| `file` | Required audio file |
+| `model` | `Speech-to-Text` or `asr-1.0` |
+| `response_format` | `json`, `verbose_json`, `srt`, or `vtt`. With `stream`, only `json` |
+| `stream` | Optional. `true` returns a stream of JSON events |
+| `language` | Optional HTTP header, not a form field. 1–16 characters: letters, digits, hyphen |
 
-The transcript is in `text`.
+```bash
+curl https://ai.xhcyai.org/v1/speech_to_text \
+  -H "Authorization: Bearer $XHCY_API_KEY" \
+  -F "file=@audio.mp3" \
+  -F "model=Speech-to-Text" \
+  -F "response_format=json"
+```
 
-[Create transcription](/en/api-reference/audio/create-transcription)
+## Voices
 
-{/* TODO: Document formats, duration limits, timestamps, and async long audio. Do not add prices. */}
+Design a voice with `POST /v1/voice_design`. `prompt` is at most 4000 code points. `preview_text` is at most 500. Missing either field returns 400. The preview is part of this response. The per-voice charge waits until the first synthesis that uses the voice.
 
-## Pricing
+```bash
+curl https://ai.xhcyai.org/v1/voice_design \
+  -H "Authorization: Bearer $XHCY_API_KEY" \
+  -H "Content-Type: application/json" \
+  -d '{
+    "prompt": "A calm narrator",
+    "preview_text": "Hello from the studio."
+  }'
+```
 
-Audio prices are on the [model plaza](https://ai.xhcyai.org), not in these docs.
+Clone a voice by uploading first, then calling `POST /v1/voice_clone`.
+
+```bash
+curl https://ai.xhcyai.org/v1/files/upload \
+  -H "Authorization: Bearer $XHCY_API_KEY" \
+  -F "purpose=voice_clone" \
+  -F "file=@voice.wav"
+```
+
+The file ID in the upload response is `file.file_id`. `purpose` accepts only:
+
+| `purpose` | Use |
+| --- | --- |
+| `voice_clone` | Audio to clone |
+| `prompt_audio` | Optional prompt audio, at most 20MB |
+| `t2a_async_input` | txt or zip for async synthesis |
+
+Any other `purpose` is refused.
+
+```bash
+curl https://ai.xhcyai.org/v1/voice_clone \
+  -H "Authorization: Bearer $XHCY_API_KEY" \
+  -H "Content-Type: application/json" \
+  -d '{
+    "file_id": "10000001",
+    "voice_id": "CloneVoice01"
+  }'
+```
+
+`voice_id` is 8–256 characters, starts with a letter, and contains only letters, digits, hyphen, and underscore. It must not end with a hyphen or underscore. Optional `prompt_audio` is the numeric ID of a `prompt_audio` upload. Optional `text` is a preview of at most 1000 code points, and then `model` must be `speech-2.8-hd` or `speech-2.8-turbo`.
+
+Read an uploaded file with `GET /v1/files/retrieve`. Download bytes with `GET /v1/files/content`. List voices with `POST /v1/get_voice`.
+
+{/* TODO: Public examples do not name the preview field on voice_design, the query parameters for files/retrieve and files/content, or the body of get_voice. Follow the TODOs on the API reference. Do not invent fields. */}
+
+## API reference
+
+[Create speech (OpenAI-shaped)](/en/api-reference/audio/create-speech) · [Create transcription (OpenAI-shaped)](/en/api-reference/audio/create-transcription) · [Catalog speech synthesis](/en/api-reference/audio/create-speech-synthesis) · [Catalog speech recognition](/en/api-reference/audio/create-speech-recognition)

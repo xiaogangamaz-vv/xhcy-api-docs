@@ -1,20 +1,18 @@
 ---
 title: "XHCY AI API"
 sidebarTitle: "Overview"
-description: "One API base URL for chat, image, video, embeddings, and audio. 一站式企业接口聚合模型站."
-keywords: ["XHCY AI", "API", "Base URL", "model plaza"]
+description: "One base URL for chat, image, video, embeddings, and audio. 一站式企业接口聚合模型站."
+keywords: ["XHCY AI", "API", "base URL", "model plaza"]
 icon: "star"
 ---
 
-<Info>
-  Short English mirror of the Chinese outline. Deep parameter tables are still TODO in both languages. Generated API reference titles come from the shared OpenAPI file.
-</Info>
-
-XHCY AI（星火产业）exposes many models through one commercial API. You call a single base URL and select a public model ID from the model plaza.
+XHCY AI（星火产业）is a one-stop enterprise API for many models. You call with one API key and one public model ID.
 
 <Note>
-  Production base URL: `https://ai.xhcyai.org/v1`. Send `Authorization: Bearer <API_KEY>`. Create the key in the [console](https://ai.xhcyai.org).
+  The production base URL for OpenAI-compatible routes is `https://ai.xhcyai.org/v1`. Send `Authorization: Bearer <API_KEY>`. Create the key in the [console](https://ai.xhcyai.org). Copy the public model ID from the [model plaza](https://ai.xhcyai.org).
 </Note>
+
+These docs are at `https://docs.xhcyai.org`. The console, model plaza, and balance live at `https://ai.xhcyai.org`.
 
 ## Start here
 
@@ -23,33 +21,35 @@ XHCY AI（星火产业）exposes many models through one commercial API. You cal
     Paste the base URL, API key, and model ID into a third-party client.
   </Card>
   <Card title="Developer setup" icon="terminal" href="/en/quickstart/developers">
-    Call the official base URL from curl, Python, or Node. Handle streaming and errors.
+    Point curl, Python, or Node at the official base URL. Handle SSE, errors, and usage.
   </Card>
 </Columns>
 
 ## Models and pricing
 
-Copy public model IDs from the [model plaza](https://ai.xhcyai.org). Programs can call [list models](/en/guides/models).
+To pick a model, open the [model plaza](https://ai.xhcyai.org) and copy its ID. Programs that need the IDs this key can call should use [list models](/en/guides/models).
 
-Prices, plans, and model cards live on the plaza. This docs site has no pricing tables.
+Prices, plans, and model cards stay on the plaza. This site has no pricing tables.
 
 ## Capabilities
 
 <Columns cols={2}>
   <Card title="Chat completions" icon="comments" href="/en/guides/chat-completions">
-    JSON responses, or SSE when you set stream.
+    `POST /v1/chat/completions`. JSON by default. SSE when `stream` is true.
   </Card>
-  <Card title="Image and video" icon="image" href="/en/guides/images">
-    Async tasks: create, poll, result, errors.
+  <Card title="Images" icon="image" href="/en/guides/images">
+    Text-to-image returns the image in the same response. Add `async: true` only when you want a queued task.
   </Card>
-  <Card title="Embeddings, audio, models" icon="list" href="/en/guides/embeddings">
-    Vectors, speech, transcription, and model IDs.
+  <Card title="Video" icon="video" href="/en/guides/videos">
+    Create with `POST /v1/video/generations`, then query and download.
   </Card>
   <Card title="API reference" icon="code" href="/en/api-reference/chat/create-chat-completion">
     Generated from OpenAPI. Examples are copyable. There is no try-it builder.
   </Card>
 </Columns>
 
+The same key also works with [Anthropic Messages](/en/guides/anthropic-messages) and [Gemini generateContent](/en/guides/gemini-generate-content). Gemini lives at `/v1beta` on the site origin, not under `/v1`.
+
 <Info>
-  This portal is separate from the commercial site. The planned docs host is `docs.xhcyai.org`. The console and model plaza are at `https://ai.xhcyai.org`.
+  Embeddings, speech, and transcription are in [embeddings](/en/guides/embeddings) and [audio](/en/guides/audio).
 </Info>

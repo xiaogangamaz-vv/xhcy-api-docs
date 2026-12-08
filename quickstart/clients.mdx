@@ -1,24 +1,27 @@
 ---
 title: "客户端接入"
 sidebarTitle: "客户端接入"
-description: "把 XHCY AI 的 Base URL 和 API Key 填进第三方客户端，并用模型广场上的公开模型 ID 发起请求。"
-keywords: ["客户端", "API Key", "Base URL", "模型 ID"]
+description: "把 XHCY AI 的 Base URL、API Key 和模型广场上的公开模型 ID 填进第三方客户端。"
+keywords: ["客户端", "API Key", "Base URL", "模型 ID", "ChatGPT", "Claude"]
 icon: "plug"
 ---
 
-这一页给不写代码的读者。你在第三方客户端里填写三个值：Base URL、API Key、模型 ID。
+这一页给不写代码的读者。你在第三方客户端里填写 Base URL、API Key 和模型 ID。
 
 ## 准备
 
 <Steps>
   <Step title="创建 API Key">
-    打开 [控制台](https://ai.xhcyai.org)，创建一把 API Key。把它当作密码：不要发到聊天、截图或代码仓库。
+    打开 [控制台](https://ai.xhcyai.org)，为每个项目单独创建一把 API Key。把它当作密码：不要发到聊天、截图或代码仓库。
+  </Step>
+  <Step title="确认账号可以调用">
+    调用会占用额度。余额和价格在控制台与 [模型广场](https://ai.xhcyai.org)，不在本文档。额度不足时接口返回 403，错误码 `insufficient_quota`。
   </Step>
   <Step title="复制模型 ID">
-    在 [模型广场](https://ai.xhcyai.org) 选择公开模型，复制它的模型 ID。文档里的示例一律写作 `your-model-id`，你需要换成自己复制的 ID。
+    在模型广场选择模型，复制它的模型 ID。文档示例一律写作 `your-model-id`。填的是 ID，不是展示名称。
   </Step>
   <Step title="填写客户端">
-    把下面的值填进客户端的接口设置。字段名可能叫 API Host、Base URL、接口地址或 Server。
+    字段名可能叫 API Host、Base URL、接口地址或 Server。
 
     | 客户端字段 | 填写 |
     | --- | --- |
@@ -29,24 +32,35 @@ icon: "plug"
 </Steps>
 
 <Warning>
-  如果客户端会自动在地址末尾追加 `/v1`，Base URL 只填 `https://ai.xhcyai.org`，避免变成 `/v1/v1`。客户端如果要求完整路径，再在末尾加上它要求的端点，例如 `/chat/completions`。
+  如果客户端会在地址末尾自动追加 `/v1`，Base URL 只填 `https://ai.xhcyai.org`，避免变成 `/v1/v1`。客户端如果要求完整路径，再在末尾加上它要求的端点，例如 `/chat/completions`。
 </Warning>
 
-## 客户端会发送什么
+## 按客户端协议选地址
 
-兼容 Chat Completions 的客户端通常自己组请求：
+多数对话客户端走 Chat Completions，Base URL 用 `https://ai.xhcyai.org/v1`。
 
-- 方法：`POST`
-- 地址：`https://ai.xhcyai.org/v1/chat/completions`
-- 头：`Authorization: Bearer <API_KEY>`
+| 客户端类型 | Base URL | 它实际请求的路径 |
+| --- | --- | --- |
+| OpenAI 兼容（Chat Completions） | `https://ai.xhcyai.org/v1` | `POST /chat/completions` |
+| 会自己追加 `/v1` 的客户端 | `https://ai.xhcyai.org` | 同上，不要再写一层 `/v1` |
+| Anthropic Messages 客户端 | `https://ai.xhcyai.org` | `POST /v1/messages` |
+| Gemini generateContent 客户端 | `https://ai.xhcyai.org` | `POST /v1beta/models/{模型 ID}:generateContent` |
 
-你不需要手写 JSON。若客户端另有「流式输出」开关，打开后响应会改成 SSE。说明见 [开发者接入](/quickstart/developers)。
+Anthropic 客户端通常把密钥放在 `x-api-key`，并带上 `anthropic-version`。这把 Key 同时接受 `Authorization: Bearer` 和 `x-api-key`。说明见 [Messages](/guides/anthropic-messages)。
+
+Gemini 不在 `/v1` 下面。不要把 Base URL 写成 `https://ai.xhcyai.org/v1/v1beta`。说明见 [generateContent](/guides/gemini-generate-content)。
+
+## 图像和视频客户端
+
+图像默认在同一次响应里返回图片 URL，兼容常见的 OpenAI 图像客户端。只有客户端或你自己的请求写了 `async: true`，才会改成任务 ID。见 [图像](/guides/images)。
+
+视频不是同步成片。客户端需要能先提交、再按任务 ID 查询。路径是 `POST /v1/video/generations`，不是 `/v1/videos/generations`。见 [视频](/guides/videos)。
 
 ## 对不上时先查这三项
 
-1. Base URL 是否多写或少写了 `/v1`。
+1. Base URL 是否多写或少写了 `/v1`。Gemini 是否误放在 `/v1` 下面。
 2. API Key 是否原样粘贴，前后没有空格。
-3. 模型 ID 是否来自模型广场，而不是展示名称。
+3. 模型 ID 是否来自模型广场，而不是展示名称。这把 Key 若没有该模型权限，接口返回 403。
 
 仍失败时，把客户端的错误原文交给开发同学，对照 [开发者接入](/quickstart/developers) 里的错误与用量。
 

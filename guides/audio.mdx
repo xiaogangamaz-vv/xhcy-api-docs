@@ -1,42 +1,153 @@
 ---
 title: "音频"
 sidebarTitle: "音频"
-description: "语音合成调用 POST /audio/speech，语音识别调用 POST /audio/transcriptions。"
-keywords: ["TTS", "ASR", "audio"]
+description: "OpenAI 形态的语音合成和识别走 /v1/audio。目录里的语音模型走 /v1/t2a_v2 和 /v1/speech_to_text。"
+keywords: ["TTS", "ASR", "audio", "t2a", "speech"]
 icon: "headphones"
 ---
 
-音频目前分成两个同步入口。长音频是否改为异步任务，还没有写入规格。
+音频按模型 ID 分两条入口。把目录里的语音模型打到另一条路径上会被拒绝。价格在 [模型广场](https://ai.xhcyai.org)，不在本文档。
 
-## 语音合成
+## OpenAI 形态
 
-`POST /audio/speech`
+`POST /v1/audio/speech` 是通用语音合成。成功时响应体是音频字节，不是 JSON。把它写到文件里。
+
+```bash
+curl https://ai.xhcyai.org/v1/audio/speech \
+  -H "Authorization: Bearer $XHCY_API_KEY" \
+  -H "Content-Type: application/json" \
+  -d '{
+    "model": "your-model-id",
+    "input": "你好，这是一段试听。",
+    "voice": "alloy"
+  }' \
+  --output speech.mp3
+```
+
+`speech-2.8-hd` 和 `speech-2.8-turbo` 在这条路径上会被拒绝。它们走下面的 `/v1/t2a_v2`。
+
+`POST /v1/audio/transcriptions` 是通用识别，`multipart/form-data`。省略 `model` 时按 `whisper-1` 处理。响应是 JSON。
+
+```bash
+curl https://ai.xhcyai.org/v1/audio/transcriptions \
+  -H "Authorization: Bearer $XHCY_API_KEY" \
+  -F "file=@audio.mp3" \
+  -F "model=your-model-id"
+```
+
+`POST /v1/audio/translations` 使用同一类表单。省略 `model` 时同样按 `whisper-1` 处理。
+
+{/* TODO: /v1/audio/speech 除 model、input、voice 以外的字段，以及 transcriptions 除 file、model 以外的表单字段，公开协议没有列全。不要自行补 timestamp_granularities 之类的键，除非广场上该模型写明接受。 */}
+
+目录里的识别模型不走这条路径。`Speech-to-Text` 和 `asr-1.0` 使用 `POST /v1/speech_to_text`。
+
+## 目录语音合成
+
+公开模型 ID 是 `speech-2.8-hd` 和 `speech-2.8-turbo`。
+
+同步：
+
+```bash
+curl https://ai.xhcyai.org/v1/t2a_v2 \
+  -H "Authorization: Bearer $XHCY_API_KEY" \
+  -H "Content-Type: application/json" \
+  -d '{
+    "model": "speech-2.8-hd",
+    "text": "你好，这是一段试听。",
+    "stream": false,
+    "voice_setting": {"voice_id": "your-voice-id"}
+  }'
+```
 
 | 字段 | 作用 |
 | --- | --- |
-| `model` | 模型广场上的语音模型 ID |
-| `input` | 要朗读的文本 |
-| `voice` | 可选音色 ID。合法值看该模型在模型广场上的说明 |
+| `model` | `speech-2.8-hd` 或 `speech-2.8-turbo` |
+| `text` | 同步时必填，少于 10000 个 Unicode 码位 |
+| `voice_setting.voice_id` | 必填。缺失返回 400 |
+| `stream` | 只在同步接口。`true` 时改为流 |
 
-骨架响应是 JSON，里面有一个 `url`。生产响应也可能直接返回音频字节。接入时以 API 参考和实际响应头为准。
+没有 WebSocket。
 
-[语音合成](/api-reference/audio/create-speech)
+异步用 `POST /v1/t2a_async_v2`，请求体与同步相同，但 `text` 与 `text_file_id` 二选一。异步文本最多 50000 个码位。`text_file_id` 必须是这把 Key 用 `purpose=t2a_async_input` 上传的文件。然后查询：
 
-## 语音识别
+```bash
+curl "https://ai.xhcyai.org/v1/query/t2a_async_query_v2?task_id=TASK_ID" \
+  -H "Authorization: Bearer $XHCY_API_KEY"
+```
 
-`POST /audio/transcriptions`，`multipart/form-data`。
+{/* TODO: t2a 同步 JSON 里音频字节所在的字段名，以及异步查询的终态枚举，公开示例没有展开。先打印完整 JSON，再按实际键读取。 */}
+
+## 目录语音识别
+
+`POST /v1/speech_to_text`，`multipart/form-data`。公开 ID 是 `Speech-to-Text`。`asr-1.0` 是同一产品的旧 ID，不是第二条目录。
+
+音频最大 50MB，超过则在读模型之前返回 400，消息是 `audio file is too large`。
 
 | 字段 | 作用 |
 | --- | --- |
-| `model` | 模型广场上的识别模型 ID |
-| `file` | 音频文件 |
+| `file` | 必填，音频文件 |
+| `model` | `Speech-to-Text` 或 `asr-1.0` |
+| `response_format` | `json`、`verbose_json`、`srt`、`vtt`。`stream` 为真时只能是 `json` |
+| `stream` | 可选。`true` 时返回 JSON 事件流 |
+| `language` | 可选 HTTP 头，不是表单字段。1–16 个字符，字母、数字、连字符 |
 
-响应正文里的文本在 `text`。
+```bash
+curl https://ai.xhcyai.org/v1/speech_to_text \
+  -H "Authorization: Bearer $XHCY_API_KEY" \
+  -F "file=@audio.mp3" \
+  -F "model=Speech-to-Text" \
+  -F "response_format=json"
+```
 
-[语音识别](/api-reference/audio/create-transcription)
+## 音色
 
-{/* TODO: 补齐音频格式、时长上限、时间戳和异步长音频。不要写价格。 */}
+设计音色：`POST /v1/voice_design`。`prompt` 最多 4000 个码位，`preview_text` 最多 500 个码位。缺任何一个返回 400。试听在同一次响应里。按音色收取的费用要等到第一次用这个音色合成时才发生。
 
-## 价格
+```bash
+curl https://ai.xhcyai.org/v1/voice_design \
+  -H "Authorization: Bearer $XHCY_API_KEY" \
+  -H "Content-Type: application/json" \
+  -d '{
+    "prompt": "沉稳的旁白",
+    "preview_text": "你好，这是一段试听。"
+  }'
+```
 
-语音单价在 [模型广场](https://ai.xhcyai.org)，不在本文档。
+克隆音色先上传，再调用 `POST /v1/voice_clone`。
+
+```bash
+curl https://ai.xhcyai.org/v1/files/upload \
+  -H "Authorization: Bearer $XHCY_API_KEY" \
+  -F "purpose=voice_clone" \
+  -F "file=@voice.wav"
+```
+
+上传响应里的文件 ID 在 `file.file_id`。`purpose` 只接受：
+
+| `purpose` | 用途 |
+| --- | --- |
+| `voice_clone` | 克隆用的音频 |
+| `prompt_audio` | 可选的提示音频，最大 20MB |
+| `t2a_async_input` | 异步合成用的 txt 或 zip |
+
+其他 `purpose` 会被拒绝。
+
+```bash
+curl https://ai.xhcyai.org/v1/voice_clone \
+  -H "Authorization: Bearer $XHCY_API_KEY" \
+  -H "Content-Type: application/json" \
+  -d '{
+    "file_id": "10000001",
+    "voice_id": "CloneVoice01"
+  }'
+```
+
+`voice_id` 为 8–256 个字符，以字母开头，只含字母、数字、连字符和下划线，并且不能以连字符或下划线结尾。可选 `prompt_audio` 是一次 `prompt_audio` 上传的数字 ID。可选 `text` 最多 1000 个码位，用来试听，此时 `model` 必须是 `speech-2.8-hd` 或 `speech-2.8-turbo`。
+
+读取已上传文件用 `GET /v1/files/retrieve`。下载字节用 `GET /v1/files/content`。列出音色用 `POST /v1/get_voice`。
+
+{/* TODO: voice_design 响应里试听音频的字段名、files/retrieve 与 files/content 的查询参数、get_voice 的请求体，公开示例没有列全。调用前以 API 参考里的 TODO 为准，不要发明字段。 */}
+
+## API 参考
+
+[语音合成（OpenAI 形态）](/api-reference/audio/create-speech) · [语音识别（OpenAI 形态）](/api-reference/audio/create-transcription) · [目录语音合成](/api-reference/audio/create-speech-synthesis) · [目录语音识别](/api-reference/audio/create-speech-recognition)

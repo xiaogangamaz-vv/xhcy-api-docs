@@ -1,50 +1,145 @@
 ---
 title: "图像生成与编辑"
 sidebarTitle: "图像"
-description: "图像生成和编辑是异步任务：创建任务，轮询状态，读取结果，并区分请求错误和任务失败。"
-keywords: ["图像", "异步", "images"]
+description: "文生图默认同步返回图片。需要避开网关超时时，用 async true 创建任务，再轮询并下载。图生图走参考图或编辑接口。"
+keywords: ["图像", "文生图", "图生图", "async", "images"]
 icon: "image"
 ---
 
-图像生成（`POST /images/generations`）和图像编辑（`POST /images/edits`）都不在创建响应里直接给成图。你拿到任务 ID，再轮询，直到成功或失败。
+图像有两条返回方式。默认是同步：`POST /v1/images/generations` 在同一次响应里给出图片。只有请求体里的 `async` 为 `true` 时，才改成任务，再轮询。
 
 <Note>
-  状态值 `queued`、`processing`、`succeeded`、`failed` 是当前 OpenAPI 骨架的约定。生产规格替换 `openapi/openapi.json` 后，以新规格为准。
+  不要把所有图像调用都写成异步。不带 `async`，或 `async` 为 `false` 时，响应仍是同步图片。异步队列没打开时，`async: true` 返回 400，错误码 `async_generation_disabled`。
 </Note>
 
-## 生命周期
+`model` 和 `prompt` 必填。省略 `model` 返回 400。`prompt` 为空返回 400 `prompt_missing`。尺寸、张数、参考图和画质因公开模型 ID 而异，不合法时返回 400，并带下面的错误码。合法取值以该模型在 [模型广场](https://ai.xhcyai.org) 的说明为准。本文档不列尺寸总表，也不列价格。
+
+## 文生图（同步）
+
+```bash
+curl https://ai.xhcyai.org/v1/images/generations \
+  -H "Authorization: Bearer $XHCY_API_KEY" \
+  -H "Content-Type: application/json" \
+  -d '{
+    "model": "your-model-id",
+    "prompt": "日出时的山湖，数码绘画",
+    "size": "1024x1024",
+    "n": 1
+  }'
+```
+
+成功时读取：
+
+```json
+{
+  "created": 1700000000,
+  "data": [{ "url": "https://ai.xhcyai.org/v1/images/content/..." }]
+}
+```
+
+`data[].url` 是平台自己的链接，指向 `GET /v1/images/content/{token}`。这个链接本身就是访问凭证，下载时不要再带 API Key。不要把链接公开出去。
+
+{/* TODO: 同步图片链接的有效期没有写在公开协议里。拿到后尽快下载。 */}
+
+部分模型接受 `response_format: "b64_json"`。只接受 `url` 的模型会返回 400 `response_format_not_supported`。
+
+## 图生图
+
+参考图放在 JSON 字段 `image` 里，可以是一条字符串，或字符串数组。字符串是公网 URL，或 base64 / data URL。哪些模型接受参考图、能传几张，由模型 ID 决定。传错形态返回 400 `image_input_invalid` 或 `image_count_not_supported`。部分模型在省略 `image` 时还接受别名 `images`。
+
+```bash
+curl https://ai.xhcyai.org/v1/images/generations \
+  -H "Authorization: Bearer $XHCY_API_KEY" \
+  -H "Content-Type: application/json" \
+  -d '{
+    "model": "your-model-id",
+    "prompt": "把画面改成黄昏",
+    "image": ["https://cdn.example.com/source.png"]
+  }'
+```
+
+`POST /v1/images/edits` 是 `multipart/form-data`，字段至少有 `model`、`prompt` 和 `image` 文件。只有声明支持编辑的模型会接受；其他模型返回 501 `api_not_implemented`。对这些模型，参考图仍走上面的 JSON `image`。模型不支持遮罩时，带 `mask` 返回 400 `mask_not_supported`。
+
+```bash
+curl https://ai.xhcyai.org/v1/images/edits \
+  -H "Authorization: Bearer $XHCY_API_KEY" \
+  -F "model=your-model-id" \
+  -F "prompt=给画面里的主体加一顶帽子" \
+  -F "image=@original.png"
+```
+
+`POST /v1/images/variations` 固定返回 501。不要用它做变体。
+
+要接着同一次编辑继续画时，先在请求里设 `return_thought_signature: true`，从 `data[].thought_signature` 取出令牌，下一次连同当时那张 base64 参考图一起放进 `thought_signature`。这个字段是不透明状态，不是图片里的内容凭证。它不能和 `async: true` 一起用，其他路径会返回 400 `thought_signature_not_supported`。
+
+## 异步：创建、轮询、取结果
+
+生成时间可能超过网关等待时间时，加上 `"async": true`。响应里没有图片：
+
+```json
+{
+  "task_id": "task_...",
+  "status": "queued",
+  "model": "your-model-id",
+  "created_at": 1700000000,
+  "message": "任务已提交，请使用 task_id 查询结果"
+}
+```
+
+完全相同的请求再次提交，会返回同一个 `task_id`，不会再次预留额度。
 
 <Steps>
   <Step title="创建任务">
-    生成发送 JSON，至少包含 `model` 和 `prompt`。编辑发送 `multipart/form-data`，至少包含 `model`、`prompt` 和 `image`。
+    在同步请求体上增加 `"async": true`。保存 `task_id`。此时不要读 `data[].url`。
 
-    响应是任务对象。保存 `id`。此时 `status` 通常是 `queued` 或 `processing`，还没有 `result.url`。
-
-    [创建图像任务](/api-reference/images/create-image-generation) · [创建图像编辑任务](/api-reference/images/create-image-edit)
+    [创建图像](/api-reference/images/create-image-generation)
   </Step>
   <Step title="轮询状态">
-    `GET /images/generations/{task_id}`。生成和编辑的骨架共用这一条查询。
+    `GET /v1/images/tasks/{task_id}`，头里仍带 Bearer Key。隔几秒查一次。不要对同一个任务并发轮询。
 
-    隔几秒查一次。不要对同一个任务并发轮询。任务仍在跑时继续等；不要把 `processing` 当成失败。
+    还在跑时，`status` 是 `queued`、`submitted` 或 `processing`。继续等。
+
+    终态只有四个：`succeeded`、`failed`、`timeout`、`cancelled`。
 
     [查询图像任务](/api-reference/images/get-image-generation)
   </Step>
-  <Step title="读取结果">
-    `status` 为 `succeeded` 时，读取 `result.url`。尽快下载。链接能保留多久尚未写入规格。
-  </Step>
-  <Step title="处理错误">
-    分清两类失败：
+  <Step title="下载结果">
+    `status` 为 `succeeded` 时，响应里的 `content.url` 指向 `GET /v1/images/tasks/{task_id}/content`。下载这条地址时要带同一把 API Key。字节由平台返回，响应里不会给你另一条外链。
 
-    - HTTP 4xx：这次请求没有成为任务，或查询本身不合法。看响应里的 `error.message`。
-    - HTTP 200 且 `status` 为 `failed`：任务已创建但执行失败。看任务对象上的 `error`。
-    - 你主动停止轮询：任务可能稍后才结束。骨架还没有定义过期时间。
+    ```bash
+    curl -o out.png \
+      "https://ai.xhcyai.org/v1/images/tasks/TASK_ID/content" \
+      -H "Authorization: Bearer $XHCY_API_KEY"
+    ```
+  </Step>
+  <Step title="处理失败和取消">
+    - HTTP 4xx：这次请求没有成为任务，或查询本身不合法。读 `error.message` 和 `error.code`。
+    - HTTP 200 且 `status` 为 `failed` 或 `timeout`：任务已结束且没有成图。预留额度会释放。
+    - `DELETE /v1/images/tasks/{task_id}` 取消任务。任务仍在执行时返回 409，稍后重试。已经是终态时返回 200 和当前任务，可以重复调用。
   </Step>
 </Steps>
 
-{/* TODO: 补齐各模型的尺寸、张数、参考图、遮罩、回调和结果保留时间。不要写价格。 */}
+列表是 `GET /v1/images/tasks`，可以用查询参数 `status` 过滤。
 
-尺寸、张数和参考图因模型而异，合法值以模型广场上该模型的说明为准，不在这里列价格或参数总表。
+{/* TODO: 图像任务列表的分页参数名没有出现在公开示例里。不要假设 page、limit 或 page_num。 */}
 
-## 价格
+## 常见 400 错误码
 
-图像单价在 [模型广场](https://ai.xhcyai.org)，不在本文档。
+| `error.code` | 含义 |
+| --- | --- |
+| `prompt_missing` | 没有提示词 |
+| `prompt_too_long` | 提示词超过该模型上限 |
+| `size_not_supported` | `size` 不被这个模型接受 |
+| `aspect_ratio_not_supported` | `aspect_ratio` 不被接受。有的模型只认 `size`，会返回 `aspect_parameter_not_supported` |
+| `image_size_not_supported` | `image_size` 不被接受 |
+| `n_not_within_range` | 张数 `n` 超出该模型范围 |
+| `param_not_supported` | 这个模型不接受该字段 |
+| `param_value_not_supported` | 字段在，但取值不在允许集合里 |
+| `async_generation_disabled` | 异步队列当前不可用 |
+| `response_format_not_supported` | `response_format` 不被接受 |
+
+`quality`、`background`、`output_format`、`output_compression`、`moderation`、`complexity`、`style`、`user` 都是可选字段，只有部分模型接受。不接受的模型返回 `param_not_supported`。这些字段不改变本文档里的价格，因为本文档不标价。价格在 [模型广场](https://ai.xhcyai.org)。
+
+## API 参考
+
+[创建图像](/api-reference/images/create-image-generation) · [创建编辑](/api-reference/images/create-image-edit) · [查询任务](/api-reference/images/get-image-generation) · [下载任务结果](/api-reference/images/get-image-task-content)
