@@ -1,0 +1,55 @@
+---
+title: "XHCY AI API"
+sidebarTitle: "Overview"
+description: "One API base URL for chat, image, video, embeddings, and audio. 一站式企业接口聚合模型站."
+keywords: ["XHCY AI", "API", "Base URL", "model plaza"]
+icon: "star"
+---
+
+<Info>
+  Short English mirror of the Chinese outline. Deep parameter tables are still TODO in both languages. Generated API reference titles come from the shared OpenAPI file.
+</Info>
+
+XHCY AI（星火产业）exposes many models through one commercial API. You call a single base URL and select a public model ID from the model plaza.
+
+<Note>
+  Production base URL: `https://ai.xhcyai.org/v1`. Send `Authorization: Bearer <API_KEY>`. Create the key in the [console](https://ai.xhcyai.org).
+</Note>
+
+## Start here
+
+<Columns cols={2}>
+  <Card title="Client setup" icon="plug" href="/en/quickstart/clients">
+    Paste the base URL, API key, and model ID into a third-party client.
+  </Card>
+  <Card title="Developer setup" icon="terminal" href="/en/quickstart/developers">
+    Call the official base URL from curl, Python, or Node. Handle streaming and errors.
+  </Card>
+</Columns>
+
+## Models and pricing
+
+Copy public model IDs from the [model plaza](https://ai.xhcyai.org). Programs can call [list models](/en/guides/models).
+
+Prices, plans, and model cards live on the plaza. This docs site has no pricing tables.
+
+## Capabilities
+
+<Columns cols={2}>
+  <Card title="Chat completions" icon="comments" href="/en/guides/chat-completions">
+    JSON responses, or SSE when you set stream.
+  </Card>
+  <Card title="Image and video" icon="image" href="/en/guides/images">
+    Async tasks: create, poll, result, errors.
+  </Card>
+  <Card title="Embeddings, audio, models" icon="list" href="/en/guides/embeddings">
+    Vectors, speech, transcription, and model IDs.
+  </Card>
+  <Card title="API reference" icon="code" href="/en/api-reference/chat/create-chat-completion">
+    Generated from OpenAPI. Examples are copyable. There is no try-it builder.
+  </Card>
+</Columns>
+
+<Info>
+  This portal is separate from the commercial site. The planned docs host is `docs.xhcyai.org`. The console and model plaza are at `https://ai.xhcyai.org`.
+</Info>

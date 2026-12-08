@@ -1,0 +1,54 @@
+---
+title: "Image generation and edits"
+sidebarTitle: "Images"
+description: "Image generation and edits are async: create a task, poll it, read the result, and separate request errors from task failures."
+keywords: ["images", "async"]
+icon: "image"
+---
+
+<Info>
+  Short English mirror of the Chinese outline. Deep parameter tables are still TODO in both languages.
+</Info>
+
+Image generation (`POST /images/generations`) and edits (`POST /images/edits`) do not return the picture in the create response. You receive a task ID, then poll until the task succeeds or fails.
+
+<Note>
+  The statuses `queued`, `processing`, `succeeded`, and `failed` belong to the current OpenAPI scaffold. After the production spec replaces `openapi/openapi.json`, follow that spec.
+</Note>
+
+## Lifecycle
+
+<Steps>
+  <Step title="Create the task">
+    Generation sends JSON with at least `model` and `prompt`. Edits send `multipart/form-data` with at least `model`, `prompt`, and `image`.
+
+    The response is a task. Store `id`. `status` is usually `queued` or `processing`, and `result.url` is not ready.
+
+    [Create image generation](/en/api-reference/images/create-image-generation) · [Create image edit](/en/api-reference/images/create-image-edit)
+  </Step>
+  <Step title="Poll">
+    `GET /images/generations/{task_id}`. The scaffold uses this one route for both generation and edits.
+
+    Wait a few seconds between polls. Do not poll the same task concurrently. `processing` means the task is still running.
+
+    [Get image generation](/en/api-reference/images/get-image-generation)
+  </Step>
+  <Step title="Read the result">
+    When `status` is `succeeded`, read `result.url` and download promptly. How long the URL stays valid is not in the spec yet.
+  </Step>
+  <Step title="Handle errors">
+    Separate the failure modes:
+
+    - HTTP 4xx: this call did not become a task, or the poll itself was invalid. Read `error.message`.
+    - HTTP 200 with `status` `failed`: the task ran and failed. Read the task `error`.
+    - You stop polling: the task may finish later. The scaffold does not define an expiry.
+  </Step>
+</Steps>
+
+{/* TODO: Document per-model sizes, counts, reference images, masks, callbacks, and result retention. Do not add prices. */}
+
+Sizes, counts, and reference images depend on the model. Read that model's notes on the plaza. This page does not list prices.
+
+## Pricing
+
+Image prices are on the [model plaza](https://ai.xhcyai.org), not in these docs.

@@ -1,0 +1,40 @@
+---
+title: "Gemini generateContent"
+sidebarTitle: "generateContent"
+description: "用 Gemini generateContent 兼容的请求形状调用 POST /models/{model}:generateContent。"
+keywords: ["generateContent", "Gemini"]
+icon: "star"
+---
+
+当你的程序已经按 Gemini `generateContent` 组请求时，调用：
+
+```text
+POST https://ai.xhcyai.org/v1/models/{model}:generateContent
+```
+
+把 `{model}` 换成模型广场上的公开模型 ID。模型 ID 在路径里，不在 JSON 正文里。
+
+## 请求正文
+
+`contents` 是一组 turn。每一项有 `role` 和 `parts`。骨架只描述 `parts[].text`。
+
+```json
+{
+  "contents": [
+    {
+      "role": "user",
+      "parts": [{ "text": "你好" }]
+    }
+  ]
+}
+```
+
+{/* TODO: 补齐 systemInstruction、生成配置、安全设置和多模态 parts。 */}
+
+## 响应里读什么
+
+文本在 `candidates[].content.parts[].text`。
+
+## API 参考
+
+[生成内容](/api-reference/gemini/generate-content)

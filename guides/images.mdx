@@ -1,0 +1,50 @@
+---
+title: "图像生成与编辑"
+sidebarTitle: "图像"
+description: "图像生成和编辑是异步任务：创建任务，轮询状态，读取结果，并区分请求错误和任务失败。"
+keywords: ["图像", "异步", "images"]
+icon: "image"
+---
+
+图像生成（`POST /images/generations`）和图像编辑（`POST /images/edits`）都不在创建响应里直接给成图。你拿到任务 ID，再轮询，直到成功或失败。
+
+<Note>
+  状态值 `queued`、`processing`、`succeeded`、`failed` 是当前 OpenAPI 骨架的约定。生产规格替换 `openapi/openapi.json` 后，以新规格为准。
+</Note>
+
+## 生命周期
+
+<Steps>
+  <Step title="创建任务">
+    生成发送 JSON，至少包含 `model` 和 `prompt`。编辑发送 `multipart/form-data`，至少包含 `model`、`prompt` 和 `image`。
+
+    响应是任务对象。保存 `id`。此时 `status` 通常是 `queued` 或 `processing`，还没有 `result.url`。
+
+    [创建图像任务](/api-reference/images/create-image-generation) · [创建图像编辑任务](/api-reference/images/create-image-edit)
+  </Step>
+  <Step title="轮询状态">
+    `GET /images/generations/{task_id}`。生成和编辑的骨架共用这一条查询。
+
+    隔几秒查一次。不要对同一个任务并发轮询。任务仍在跑时继续等；不要把 `processing` 当成失败。
+
+    [查询图像任务](/api-reference/images/get-image-generation)
+  </Step>
+  <Step title="读取结果">
+    `status` 为 `succeeded` 时，读取 `result.url`。尽快下载。链接能保留多久尚未写入规格。
+  </Step>
+  <Step title="处理错误">
+    分清两类失败：
+
+    - HTTP 4xx：这次请求没有成为任务，或查询本身不合法。看响应里的 `error.message`。
+    - HTTP 200 且 `status` 为 `failed`：任务已创建但执行失败。看任务对象上的 `error`。
+    - 你主动停止轮询：任务可能稍后才结束。骨架还没有定义过期时间。
+  </Step>
+</Steps>
+
+{/* TODO: 补齐各模型的尺寸、张数、参考图、遮罩、回调和结果保留时间。不要写价格。 */}
+
+尺寸、张数和参考图因模型而异，合法值以模型广场上该模型的说明为准，不在这里列价格或参数总表。
+
+## 价格
+
+图像单价在 [模型广场](https://ai.xhcyai.org)，不在本文档。

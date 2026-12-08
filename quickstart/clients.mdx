@@ -1,0 +1,55 @@
+---
+title: "客户端接入"
+sidebarTitle: "客户端接入"
+description: "把 XHCY AI 的 Base URL 和 API Key 填进第三方客户端，并用模型广场上的公开模型 ID 发起请求。"
+keywords: ["客户端", "API Key", "Base URL", "模型 ID"]
+icon: "plug"
+---
+
+这一页给不写代码的读者。你在第三方客户端里填写三个值：Base URL、API Key、模型 ID。
+
+## 准备
+
+<Steps>
+  <Step title="创建 API Key">
+    打开 [控制台](https://ai.xhcyai.org)，创建一把 API Key。把它当作密码：不要发到聊天、截图或代码仓库。
+  </Step>
+  <Step title="复制模型 ID">
+    在 [模型广场](https://ai.xhcyai.org) 选择公开模型，复制它的模型 ID。文档里的示例一律写作 `your-model-id`，你需要换成自己复制的 ID。
+  </Step>
+  <Step title="填写客户端">
+    把下面的值填进客户端的接口设置。字段名可能叫 API Host、Base URL、接口地址或 Server。
+
+    | 客户端字段 | 填写 |
+    | --- | --- |
+    | Base URL / API Host | `https://ai.xhcyai.org/v1` |
+    | API Key | 控制台创建的密钥 |
+    | Model | 模型广场上的公开模型 ID |
+  </Step>
+</Steps>
+
+<Warning>
+  如果客户端会自动在地址末尾追加 `/v1`，Base URL 只填 `https://ai.xhcyai.org`，避免变成 `/v1/v1`。客户端如果要求完整路径，再在末尾加上它要求的端点，例如 `/chat/completions`。
+</Warning>
+
+## 客户端会发送什么
+
+兼容 Chat Completions 的客户端通常自己组请求：
+
+- 方法：`POST`
+- 地址：`https://ai.xhcyai.org/v1/chat/completions`
+- 头：`Authorization: Bearer <API_KEY>`
+
+你不需要手写 JSON。若客户端另有「流式输出」开关，打开后响应会改成 SSE。说明见 [开发者接入](/quickstart/developers)。
+
+## 对不上时先查这三项
+
+1. Base URL 是否多写或少写了 `/v1`。
+2. API Key 是否原样粘贴，前后没有空格。
+3. 模型 ID 是否来自模型广场，而不是展示名称。
+
+仍失败时，把客户端的错误原文交给开发同学，对照 [开发者接入](/quickstart/developers) 里的错误与用量。
+
+<Check>
+  下一步可以看 [对话补全](/guides/chat-completions)，或把同一套 Key 交给 [开发者接入](/quickstart/developers)。
+</Check>

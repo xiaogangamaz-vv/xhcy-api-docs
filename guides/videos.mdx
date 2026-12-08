@@ -1,0 +1,44 @@
+---
+title: "视频生成"
+sidebarTitle: "视频"
+description: "视频生成是异步任务：创建任务，轮询状态，读取结果，并区分请求错误和任务失败。"
+keywords: ["视频", "异步", "videos"]
+icon: "video"
+---
+
+视频生成走 `POST /videos/generations`。创建请求只返回任务，不返回成片。生命周期和图像相同。
+
+<Note>
+  状态值 `queued`、`processing`、`succeeded`、`failed` 是当前 OpenAPI 骨架的约定。生产规格替换后以新规格为准。
+</Note>
+
+## 生命周期
+
+<Steps>
+  <Step title="创建任务">
+    JSON 至少包含 `model` 和 `prompt`。可选 `duration` 表示秒数，模型和上限都还没有写进规格。
+
+    保存响应里的 `id`。
+
+    [创建视频任务](/api-reference/videos/create-video-generation)
+  </Step>
+  <Step title="轮询状态">
+    `GET /videos/generations/{task_id}`。隔几秒查一次，不要并发打同一个任务。`processing` 表示仍在生成。
+
+    [查询视频任务](/api-reference/videos/get-video-generation)
+  </Step>
+  <Step title="读取结果">
+    `status` 为 `succeeded` 时读取 `result.url`，并尽快下载。
+  </Step>
+  <Step title="处理错误">
+    - HTTP 4xx：请求没有成为任务，或查询不合法。
+    - HTTP 200 且 `status` 为 `failed`：生成失败，读任务上的 `error`。
+    - 停止轮询不等于任务被取消。骨架还没有取消接口。
+  </Step>
+</Steps>
+
+{/* TODO: 补齐时长、分辨率、参考图、回调、取消和结果保留时间。不要写价格。 */}
+
+## 价格
+
+视频单价在 [模型广场](https://ai.xhcyai.org)，不在本文档。

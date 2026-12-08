@@ -1,0 +1,48 @@
+---
+title: "Video generation"
+sidebarTitle: "Video"
+description: "Video generation is async: create a task, poll it, read the result, and separate request errors from task failures."
+keywords: ["video", "async"]
+icon: "video"
+---
+
+<Info>
+  Short English mirror of the Chinese outline. Deep parameter tables are still TODO in both languages.
+</Info>
+
+Video generation uses `POST /videos/generations`. The create call returns a task, not a finished file. The lifecycle matches images.
+
+<Note>
+  The statuses `queued`, `processing`, `succeeded`, and `failed` belong to the current OpenAPI scaffold. After the production spec lands, follow that spec.
+</Note>
+
+## Lifecycle
+
+<Steps>
+  <Step title="Create the task">
+    JSON needs at least `model` and `prompt`. Optional `duration` is seconds. Supported models and limits are not in the scaffold yet.
+
+    Store `id` from the response.
+
+    [Create video generation](/en/api-reference/videos/create-video-generation)
+  </Step>
+  <Step title="Poll">
+    `GET /videos/generations/{task_id}`. Wait between polls. Do not poll one task concurrently. `processing` means generation is still running.
+
+    [Get video generation](/en/api-reference/videos/get-video-generation)
+  </Step>
+  <Step title="Read the result">
+    When `status` is `succeeded`, read `result.url` and download promptly.
+  </Step>
+  <Step title="Handle errors">
+    - HTTP 4xx: the request did not become a task, or the poll was invalid.
+    - HTTP 200 with `status` `failed`: generation failed. Read the task `error`.
+    - Stopping the poll does not cancel the task. The scaffold has no cancel operation.
+  </Step>
+</Steps>
+
+{/* TODO: Document duration, resolution, reference images, callbacks, cancellation, and result retention. Do not add prices. */}
+
+## Pricing
+
+Video prices are on the [model plaza](https://ai.xhcyai.org), not in these docs.

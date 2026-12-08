@@ -1,0 +1,30 @@
+---
+title: "Embeddings"
+sidebarTitle: "Embeddings"
+description: "POST /embeddings turns text into vectors. Dimensions depend on the model."
+keywords: ["embeddings", "vectors"]
+icon: "cube"
+---
+
+<Info>
+  Short English mirror of the Chinese outline. Deep parameter tables are still TODO in both languages.
+</Info>
+
+Embeddings turn text into float vectors for retrieval and similarity. The call is synchronous: `POST /embeddings`.
+
+## Request
+
+| Field | Role |
+| --- | --- |
+| `model` | Embedding model ID from the model plaza |
+| `input` | One string, or an array of strings |
+
+`data[].embedding` is the vector. `data[].index` matches the input order. `usage` counts tokens and does not include a price.
+
+{/* TODO: Document batch limits, dimensions, and truncation rules. */}
+
+## API reference
+
+[Create embedding](/en/api-reference/embeddings/create-embedding)
+
+Prices and model notes are on the [model plaza](https://ai.xhcyai.org).

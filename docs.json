@@ -1,73 +1,235 @@
 {
   "$schema": "https://mintlify.com/docs.json",
-  "theme": "mint",
+  "theme": "maple",
   "themeVersion": 2,
-  "name": "Mintlify Starter Kit",
+  "name": "XHCY AI API",
+  "description": "一站式企业接口聚合模型站",
   "colors": {
-    "primary": "#16A34A",
-    "light": "#07C983",
-    "dark": "#15803D"
+    "primary": "#1D4ED8",
+    "light": "#93C5FD",
+    "dark": "#1E3A8A"
   },
   "favicon": "/favicon.svg",
-  "navigation": {
-    "pages": [
-      {
-        "group": "Getting Started",
-        "pages": [
-          "index",
-          "quickstart"
-        ]
-      }
-    ],
-    "global": {
-      "anchors": [
-        {
-          "anchor": "Documentation",
-          "href": "https://mintlify.com/docs",
-          "icon": "book-open-cover"
-        },
-        {
-          "anchor": "Blog",
-          "href": "https://mintlify.com/blog",
-          "icon": "newspaper"
-        }
-      ]
-    }
-  },
   "logo": {
     "light": "/logo/light.svg",
     "dark": "/logo/dark.svg"
   },
+  "icons": {
+    "library": "fontawesome"
+  },
   "navbar": {
     "links": [
       {
-        "label": "Support",
-        "href": "mailto:support@mintlify.com"
+        "label": "模型广场",
+        "href": "https://ai.xhcyai.org"
       }
     ],
     "primary": {
       "type": "button",
-      "label": "Dashboard",
-      "href": "https://app.mintlify.com"
+      "label": "控制台",
+      "href": "https://ai.xhcyai.org"
+    }
+  },
+  "footer": {
+    "links": [
+      {
+        "header": "XHCY AI",
+        "items": [
+          {
+            "label": "控制台",
+            "href": "https://ai.xhcyai.org"
+          },
+          {
+            "label": "模型广场",
+            "href": "https://ai.xhcyai.org"
+          }
+        ]
+      }
+    ]
+  },
+  "seo": {
+    "metatags": {
+      "canonical": "https://docs.xhcyai.org",
+      "og:locale": "zh_CN",
+      "og:site_name": "XHCY AI API"
     }
   },
   "contextual": {
-    "options": [
-      "copy",
-      "view",
-      "chatgpt",
-      "claude",
-      "perplexity",
-      "mcp",
-      "cursor",
-      "vscode"
-    ]
+    "options": ["copy", "view", "cursor", "vscode"]
   },
-  "footer": {
-    "socials": {
-      "x": "https://x.com/mintlify",
-      "github": "https://github.com/mintlify",
-      "linkedin": "https://linkedin.com/company/mintlify"
+  "api": {
+    "playground": {
+      "display": "simple"
+    },
+    "examples": {
+      "languages": ["curl", "python", "javascript"],
+      "defaults": "required",
+      "autogenerate": true
+    },
+    "mdx": {
+      "server": "https://ai.xhcyai.org/v1",
+      "auth": {
+        "method": "bearer"
+      }
+    },
+    "url": "full"
+  },
+  "redirects": [
+    {
+      "source": "/quickstart",
+      "destination": "/quickstart/developers",
+      "permanent": true
     }
+  ],
+  "navigation": {
+    "languages": [
+      {
+        "language": "zh",
+        "default": true,
+        "navbar": {
+          "links": [
+            {
+              "label": "模型广场",
+              "href": "https://ai.xhcyai.org"
+            }
+          ],
+          "primary": {
+            "type": "button",
+            "label": "控制台",
+            "href": "https://ai.xhcyai.org"
+          }
+        },
+        "footer": {
+          "links": [
+            {
+              "header": "XHCY AI",
+              "items": [
+                {
+                  "label": "控制台",
+                  "href": "https://ai.xhcyai.org"
+                },
+                {
+                  "label": "模型广场",
+                  "href": "https://ai.xhcyai.org"
+                }
+              ]
+            }
+          ]
+        },
+        "tabs": [
+          {
+            "tab": "指南",
+            "icon": "book-open",
+            "groups": [
+              {
+                "group": "开始使用",
+                "icon": "rocket",
+                "pages": [
+                  "index",
+                  "quickstart/clients",
+                  "quickstart/developers"
+                ]
+              },
+              {
+                "group": "能力",
+                "icon": "star",
+                "pages": [
+                  "guides/chat-completions",
+                  "guides/anthropic-messages",
+                  "guides/gemini-generate-content",
+                  "guides/images",
+                  "guides/videos",
+                  "guides/embeddings",
+                  "guides/audio",
+                  "guides/models"
+                ]
+              }
+            ]
+          },
+          {
+            "tab": "API 参考",
+            "icon": "code",
+            "openapi": {
+              "source": "openapi/openapi.json",
+              "directory": "api-reference",
+              "slug": "operationId"
+            }
+          }
+        ]
+      },
+      {
+        "language": "en",
+        "navbar": {
+          "links": [
+            {
+              "label": "Model plaza",
+              "href": "https://ai.xhcyai.org"
+            }
+          ],
+          "primary": {
+            "type": "button",
+            "label": "Console",
+            "href": "https://ai.xhcyai.org"
+          }
+        },
+        "footer": {
+          "links": [
+            {
+              "header": "XHCY AI",
+              "items": [
+                {
+                  "label": "Console",
+                  "href": "https://ai.xhcyai.org"
+                },
+                {
+                  "label": "Model plaza",
+                  "href": "https://ai.xhcyai.org"
+                }
+              ]
+            }
+          ]
+        },
+        "tabs": [
+          {
+            "tab": "Guides",
+            "icon": "book-open",
+            "groups": [
+              {
+                "group": "Get started",
+                "icon": "rocket",
+                "pages": [
+                  "en/index",
+                  "en/quickstart/clients",
+                  "en/quickstart/developers"
+                ]
+              },
+              {
+                "group": "Capabilities",
+                "icon": "star",
+                "pages": [
+                  "en/guides/chat-completions",
+                  "en/guides/anthropic-messages",
+                  "en/guides/gemini-generate-content",
+                  "en/guides/images",
+                  "en/guides/videos",
+                  "en/guides/embeddings",
+                  "en/guides/audio",
+                  "en/guides/models"
+                ]
+              }
+            ]
+          },
+          {
+            "tab": "API reference",
+            "icon": "code",
+            "openapi": {
+              "source": "openapi/openapi.json",
+              "directory": "en/api-reference",
+              "slug": "operationId"
+            }
+          }
+        ]
+      }
+    ]
   }
 }

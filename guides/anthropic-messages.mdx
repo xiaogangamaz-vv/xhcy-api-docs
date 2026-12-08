@@ -1,0 +1,30 @@
+---
+title: "Anthropic Messages"
+sidebarTitle: "Messages"
+description: "用 Anthropic Messages 兼容的请求形状调用 POST /messages。模型 ID 仍来自模型广场。"
+keywords: ["messages", "Anthropic"]
+icon: "message"
+---
+
+当你的程序已经按 Anthropic Messages 组请求时，把 Base URL 换成 `https://ai.xhcyai.org/v1`，调用 `POST /messages`。
+
+## 和对话补全的差别
+
+| | Chat Completions | Messages |
+| --- | --- | --- |
+| 路径 | `POST /chat/completions` | `POST /messages` |
+| 系统提示 | `messages` 里的 `system` 角色 | 顶层 `system` 字段 |
+| 必填 | `model`、`messages` | `model`、`max_tokens`、`messages` |
+| 用量字段 | `usage.prompt_tokens` | `usage.input_tokens` |
+
+`model` 仍然填模型广场上的公开模型 ID，不是协议默认名。
+
+{/* TODO: 补齐 content blocks、工具调用和流式事件名。 */}
+
+## 响应里读什么
+
+文本在 `content[].text`。结束原因在 `stop_reason`。当前骨架把 `content` 描述为文本块数组。
+
+## API 参考
+
+[创建消息](/api-reference/messages/create-message)

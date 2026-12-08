@@ -1,0 +1,34 @@
+---
+title: "Anthropic Messages"
+sidebarTitle: "Messages"
+description: "Call POST /messages with an Anthropic Messages request. Model IDs still come from the model plaza."
+keywords: ["messages", "Anthropic"]
+icon: "message"
+---
+
+<Info>
+  Short English mirror of the Chinese outline. Deep parameter tables are still TODO in both languages.
+</Info>
+
+If your program already builds Anthropic Messages requests, point the base URL at `https://ai.xhcyai.org/v1` and call `POST /messages`.
+
+## How it differs from chat completions
+
+| | Chat completions | Messages |
+| --- | --- | --- |
+| Path | `POST /chat/completions` | `POST /messages` |
+| System prompt | `system` role inside `messages` | Top-level `system` field |
+| Required | `model`, `messages` | `model`, `max_tokens`, `messages` |
+| Usage | `usage.prompt_tokens` | `usage.input_tokens` |
+
+`model` is still a public ID from the model plaza, not a protocol default name.
+
+{/* TODO: Document content blocks, tool calls, and streaming event names. */}
+
+## Read the response
+
+Text is in `content[].text`. The stop reason is `stop_reason`. This scaffold describes `content` as an array of text blocks.
+
+## API reference
+
+[Create message](/en/api-reference/messages/create-message)

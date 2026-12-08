@@ -1,0 +1,46 @@
+---
+title: "Audio"
+sidebarTitle: "Audio"
+description: "Speech synthesis is POST /audio/speech. Transcription is POST /audio/transcriptions."
+keywords: ["TTS", "ASR", "audio"]
+icon: "headphones"
+---
+
+<Info>
+  Short English mirror of the Chinese outline. Deep parameter tables are still TODO in both languages.
+</Info>
+
+Audio currently has two synchronous endpoints. Whether long audio becomes an async task is not in the spec yet.
+
+## Text to speech
+
+`POST /audio/speech`
+
+| Field | Role |
+| --- | --- |
+| `model` | Speech model ID from the model plaza |
+| `input` | Text to speak |
+| `voice` | Optional voice ID. Allowed values are on that model's plaza card |
+
+The scaffold response is JSON with a `url`. Production may return audio bytes instead. Trust the API reference and the response headers you actually receive.
+
+[Create speech](/en/api-reference/audio/create-speech)
+
+## Speech to text
+
+`POST /audio/transcriptions` as `multipart/form-data`.
+
+| Field | Role |
+| --- | --- |
+| `model` | Transcription model ID from the model plaza |
+| `file` | Audio file |
+
+The transcript is in `text`.
+
+[Create transcription](/en/api-reference/audio/create-transcription)
+
+{/* TODO: Document formats, duration limits, timestamps, and async long audio. Do not add prices. */}
+
+## Pricing
+
+Audio prices are on the [model plaza](https://ai.xhcyai.org), not in these docs.

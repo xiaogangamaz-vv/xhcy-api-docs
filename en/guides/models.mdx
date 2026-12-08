@@ -1,0 +1,30 @@
+---
+title: "List models"
+sidebarTitle: "Models"
+description: "GET /models returns model IDs visible to the current API key. Prices and descriptions stay on the model plaza."
+keywords: ["models", "model ID"]
+icon: "list"
+---
+
+<Info>
+  Short English mirror of the Chinese outline. Deep parameter tables are still TODO in both languages.
+</Info>
+
+People choosing a model should open the [model plaza](https://ai.xhcyai.org). Programs that need IDs should call `GET /models`.
+
+## What comes back
+
+`data[].id` is the value you put in `model`. This scaffold does not return prices, context length, or marketing copy, so the docs do not keep a second catalog.
+
+```bash
+curl https://ai.xhcyai.org/v1/models \
+  -H "Authorization: Bearer $XHCY_API_KEY"
+```
+
+401 means the key is invalid. An empty list means this key cannot call any model right now. Check the account in the console. Do not look for a static ID list in the docs.
+
+## API reference
+
+[List models](/en/api-reference/models/list-models)
+
+{/* TODO: If the production list grows capability tags, document which fields filter image, video, and embedding models. */}

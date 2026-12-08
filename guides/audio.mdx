@@ -1,0 +1,42 @@
+---
+title: "音频"
+sidebarTitle: "音频"
+description: "语音合成调用 POST /audio/speech，语音识别调用 POST /audio/transcriptions。"
+keywords: ["TTS", "ASR", "audio"]
+icon: "headphones"
+---
+
+音频目前分成两个同步入口。长音频是否改为异步任务，还没有写入规格。
+
+## 语音合成
+
+`POST /audio/speech`
+
+| 字段 | 作用 |
+| --- | --- |
+| `model` | 模型广场上的语音模型 ID |
+| `input` | 要朗读的文本 |
+| `voice` | 可选音色 ID。合法值看该模型在模型广场上的说明 |
+
+骨架响应是 JSON，里面有一个 `url`。生产响应也可能直接返回音频字节。接入时以 API 参考和实际响应头为准。
+
+[语音合成](/api-reference/audio/create-speech)
+
+## 语音识别
+
+`POST /audio/transcriptions`，`multipart/form-data`。
+
+| 字段 | 作用 |
+| --- | --- |
+| `model` | 模型广场上的识别模型 ID |
+| `file` | 音频文件 |
+
+响应正文里的文本在 `text`。
+
+[语音识别](/api-reference/audio/create-transcription)
+
+{/* TODO: 补齐音频格式、时长上限、时间戳和异步长音频。不要写价格。 */}
+
+## 价格
+
+语音单价在 [模型广场](https://ai.xhcyai.org)，不在本文档。
