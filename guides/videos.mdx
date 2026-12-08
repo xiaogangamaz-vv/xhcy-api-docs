@@ -151,7 +151,7 @@ curl https://ai.xhcyai.org/v1/video/context-ir \
 
 查询是 `GET /v1/video/enhance/{task_id}`。成功后从 `content.url` 下载，或直接请求 `GET /v1/video/enhance/{task_id}/content`。增强没有取消接口。
 
-参数不支持或当前不能购买时返回 400 `invalid_video_request` 或 `billing_rule_missing`。额度不足是 403 `insufficient_quota`。服务没有接受这次提交时是 502 `upstream_submit_failed`。
+参数不支持或当前不能购买时返回 400 `invalid_video_request` 或 `billing_rule_missing`。额度不足是 403 `insufficient_quota`。服务没有接受这次提交时返回 502。
 
 ## 已有视频 SDK 的另一条路径
 

@@ -143,15 +143,17 @@ Read the HTTP status and the JSON body. A rejected token has no `error.code`. Us
 
 The body can also include `error.type`. Branch on the status and `request_id`. Do not branch on the value of `error.type`.
 
-When XHCY cannot complete the call, match `error.code` exactly:
+When XHCY cannot complete the call, use the HTTP status:
 
-| `error.code` | When |
+| Outcome | When |
 | --- | --- |
-| `upstream_request_rejected` | The service rejected the request (HTTP 400 or 422) |
-| `upstream_authentication_failed` | The service could not authorize the call (HTTP 401 or 403). A missing or invalid API key is the token failure above, and that body has no `error.code` |
-| `upstream_rate_limited` | The service rate-limited the call (HTTP 429) |
-| `upstream_unavailable` | The service is temporarily unavailable (HTTP 5xx) |
-| `upstream_error` | Any other service failure, often HTTP 502 |
+| Request rejected | HTTP 400 or 422 |
+| Authorization failed | HTTP 401 or 403. A missing or invalid API key is the token failure above, and that body has no `error.code` |
+| Rate limited | HTTP 429 |
+| Unavailable | HTTP 5xx |
+| Other failure | Often HTTP 502 |
+
+Handle a failure with the HTTP status and `request_id`.
 
 When the platform rejects the call itself, use the status and `error.message`. Image, video, and speech handlers also set a stable `error.code`. Those tables are on the capability pages.
 
