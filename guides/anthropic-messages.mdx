@@ -20,7 +20,7 @@ curl https://ai.xhcyai.org/v1/messages \
   }'
 ```
 
-`Authorization: Bearer` 同样可用。`model` 填模型广场上的公开对话模型 ID，不是协议里的默认名字。Key 没有这个模型时，请求在转发前就被拒绝。
+`Authorization: Bearer` 同样可用。`model` 填模型广场上的公开对话模型 ID，不是协议里的默认名字。Key 没有这个模型时，请求会被直接拒绝。
 
 ## 和对话补全的差别
 
@@ -45,7 +45,7 @@ curl https://ai.xhcyai.org/v1/messages \
 
 ## 响应里读什么
 
-文本在 `content[].text`。结束原因在 `stop_reason`。流式事件名与 Anthropic Messages 一致，直到连接结束。令牌和转发错误的形状见 [开发者接入](/quickstart/developers)。
+文本在 `content[].text`。结束原因在 `stop_reason`。流式事件名与 Anthropic Messages 一致，直到连接结束。令牌和服务错误的形状见 [开发者接入](/quickstart/developers)。
 
 ## API 参考
 

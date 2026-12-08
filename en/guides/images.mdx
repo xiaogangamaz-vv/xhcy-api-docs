@@ -74,7 +74,7 @@ To continue the same edit, set `return_thought_signature` to `true`, read `data[
 
 ## Async: create, poll, result
 
-When generation may outlive a proxy timeout, add `"async": true`. The response has no image:
+When generation may take longer than the client will wait, add `"async": true`. The response has no image:
 
 ```json
 {

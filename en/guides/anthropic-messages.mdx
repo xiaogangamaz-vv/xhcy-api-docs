@@ -20,7 +20,7 @@ curl https://ai.xhcyai.org/v1/messages \
   }'
 ```
 
-`Authorization: Bearer` works too. `model` is a public chat model ID from the plaza, not a protocol default name. If the key does not have that model, the request is rejected before it is relayed.
+`Authorization: Bearer` works too. `model` is a public chat model ID from the plaza, not a protocol default name. If the key does not have that model, the request is rejected.
 
 ## How this differs from chat completions
 
@@ -45,7 +45,7 @@ curl https://ai.xhcyai.org/v1/messages \
 
 ## Read the response
 
-Text is in `content[].text`. The stop reason is `stop_reason`. Streaming event names follow Anthropic Messages until the connection ends. Token and relay error shapes are on [developer setup](/en/quickstart/developers).
+Text is in `content[].text`. The stop reason is `stop_reason`. Streaming event names follow Anthropic Messages until the connection ends. Token and service error shapes are on [developer setup](/en/quickstart/developers).
 
 ## API reference
 

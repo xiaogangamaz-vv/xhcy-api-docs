@@ -130,29 +130,30 @@ curl -N https://ai.xhcyai.org/v1/chat/completions \
 
 ## 错误
 
-失败时读 HTTP 状态码和 JSON。令牌校验失败的形状是：
+失败时读 HTTP 状态码和 JSON。令牌校验失败时没有 `error.code`。用 `error.message` 和顶层 `request_id` 定位这次请求。`error.message` 里也会带上请求 ID。
 
 ```json
 {
   "error": {
-    "message": "…",
-    "type": "one_api_error"
+    "message": "…"
   },
   "request_id": "..."
 }
 ```
 
-`error.message` 是校验失败的说明，并会附上请求 ID。顶层也有 `request_id`。这类响应没有 `error.code`。
+响应里可能还有 `error.type`。按状态码和 `request_id` 处理，不要依赖 `error.type` 的取值。
 
-转发失败时，响应不会带出其他服务的原文。`error.type` 为 `upstream_error`，`error.code` 是下面之一：
+XHCY 未能完成这次调用时，用 HTTP 状态判断：
 
-| `error.code` | 何时出现 |
+| 结果 | 何时出现 |
 | --- | --- |
-| `upstream_request_rejected` | 对端拒绝了这次请求（HTTP 400 或 422） |
-| `upstream_authentication_failed` | 对端认证失败（HTTP 401 或 403） |
-| `upstream_rate_limited` | 对端限流（HTTP 429） |
-| `upstream_unavailable` | 对端 5xx |
-| `upstream_error` | 其他转发失败，常见 HTTP 502 |
+| 请求被拒绝 | HTTP 400 或 422 |
+| 未能授权 | HTTP 401 或 403。缺少或无效的 API Key 是上面的令牌失败，那种响应没有 `error.code` |
+| 限流 | HTTP 429 |
+| 暂时不可用 | HTTP 5xx |
+| 其他失败 | 常见 HTTP 502 |
+
+处理失败时以 HTTP 状态码和 `request_id` 为准。
 
 平台自己拒绝请求时，用状态码和 `error.message` 判断。图像、视频、语音还会带稳定的 `error.code`，各指南里有表。
 

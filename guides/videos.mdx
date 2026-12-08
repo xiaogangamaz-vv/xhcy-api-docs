@@ -151,7 +151,7 @@ curl https://ai.xhcyai.org/v1/video/context-ir \
 
 查询是 `GET /v1/video/enhance/{task_id}`。成功后从 `content.url` 下载，或直接请求 `GET /v1/video/enhance/{task_id}/content`。增强没有取消接口。
 
-参数不支持或当前不能购买时返回 400 `invalid_video_request` 或 `billing_rule_missing`。额度不足是 403 `insufficient_quota`。提交没有被接住时是 502 `upstream_submit_failed`。
+参数不支持或当前不能购买时返回 400 `invalid_video_request` 或 `billing_rule_missing`。额度不足是 403 `insufficient_quota`。服务没有接受这次提交时返回 502。
 
 ## 已有视频 SDK 的另一条路径
 
@@ -172,3 +172,5 @@ curl https://ai.xhcyai.org/v1/video/context-ir \
 ## API 参考
 
 [创建视频](/api-reference/videos/create-video-generation) · [查询视频](/api-reference/videos/get-video-generation) · [下载成片](/api-reference/videos/get-video-generation-content) · [再生](/api-reference/videos/create-video-regeneration) · [提示词](/api-reference/videos/create-video-context-prompt) · [画质增强](/api-reference/videos/create-video-enhancement)
+
+v3 路径：[创建](/api-reference/videos/create-video-task-v3) · [列出](/api-reference/videos/list-video-tasks-v3) · [查询](/api-reference/videos/get-video-task-v3) · [取消](/api-reference/videos/cancel-video-task-v3) · [下载](/api-reference/videos/get-video-content-v3) · [尾帧](/api-reference/videos/get-video-last-frame-v3)

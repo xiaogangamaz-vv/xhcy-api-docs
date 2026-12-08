@@ -3,7 +3,7 @@
   "info": {
     "title": "XHCY AI API",
     "version": "1.0.0",
-    "description": "XHCY AI（星火产业）面向接入方的公开 API。生产源站为 https://ai.xhcyai.org。OpenAI 兼容路径在 /v1 下。Gemini generateContent 在 /v1beta 下，不在 /v1 下。已有视频 SDK 若请求 /api/v3/contents/generations/tasks，主机同样是这个源站。\n\n价格、套餐和模型展示在模型广场（https://ai.xhcyai.org），不在本规格中。本规格不描述管理接口，也不描述线路或渠道。\n\nPublic customer API for XHCY AI. Prices stay on the model plaza. Keep published operationId values stable."
+    "description": "XHCY AI（星火产业）面向接入方的公开 API。生产源站为 https://ai.xhcyai.org。OpenAI 兼容路径在 /v1 下。Gemini generateContent 在 /v1beta 下，不在 /v1 下。已有视频 SDK 若请求 /api/v3/contents/generations/tasks，主机同样是这个源站。\n\n价格、套餐和模型展示在模型广场（https://ai.xhcyai.org），不在本规格中。本规格只描述公开调用，不包含管理接口。\n\nPublic customer API for XHCY AI. Prices stay on the model plaza. Keep published operationId values stable."
   },
   "externalDocs": {
     "description": "模型广场 Model plaza",
@@ -32,7 +32,7 @@
     {
       "name": "chat",
       "x-group": "Chat · 对话补全",
-      "description": "Chat Completions，以及仍在转发的补全与审核入口。"
+      "description": "Chat Completions，以及补全与审核入口。"
     },
     {
       "name": "messages",
@@ -96,7 +96,7 @@
             }
           },
           "401": {
-            "description": "API Key 缺失或无效。Missing or invalid API key. type 为 one_api_error，并带 request_id。",
+            "description": "API Key 缺失或无效。Missing or invalid API key. The body includes error.message and request_id.",
             "content": {
               "application/json": {
                 "schema": {
@@ -158,7 +158,7 @@
             }
           },
           "401": {
-            "description": "API Key 缺失或无效。Missing or invalid API key. type 为 one_api_error，并带 request_id。",
+            "description": "API Key 缺失或无效。Missing or invalid API key. The body includes error.message and request_id.",
             "content": {
               "application/json": {
                 "schema": {
@@ -245,7 +245,7 @@
             }
           },
           "401": {
-            "description": "API Key 缺失或无效。Missing or invalid API key. type 为 one_api_error，并带 request_id。",
+            "description": "API Key 缺失或无效。Missing or invalid API key. The body includes error.message and request_id.",
             "content": {
               "application/json": {
                 "schema": {
@@ -318,7 +318,7 @@
             }
           },
           "401": {
-            "description": "API Key 缺失或无效。Missing or invalid API key. type 为 one_api_error，并带 request_id。",
+            "description": "API Key 缺失或无效。Missing or invalid API key. The body includes error.message and request_id.",
             "content": {
               "application/json": {
                 "schema": {
@@ -411,7 +411,7 @@
             }
           },
           "401": {
-            "description": "API Key 缺失或无效。Missing or invalid API key. type 为 one_api_error，并带 request_id。",
+            "description": "API Key 缺失或无效。Missing or invalid API key. The body includes error.message and request_id.",
             "content": {
               "application/json": {
                 "schema": {
@@ -509,7 +509,7 @@
             }
           },
           "401": {
-            "description": "API Key 缺失或无效。Missing or invalid API key. type 为 one_api_error，并带 request_id。",
+            "description": "API Key 缺失或无效。Missing or invalid API key. The body includes error.message and request_id.",
             "content": {
               "application/json": {
                 "schema": {
@@ -599,7 +599,7 @@
             }
           },
           "401": {
-            "description": "API Key 缺失或无效。Missing or invalid API key. type 为 one_api_error，并带 request_id。",
+            "description": "API Key 缺失或无效。Missing or invalid API key. The body includes error.message and request_id.",
             "content": {
               "application/json": {
                 "schema": {
@@ -693,7 +693,7 @@
             }
           },
           "401": {
-            "description": "API Key 缺失或无效。Missing or invalid API key. type 为 one_api_error，并带 request_id。",
+            "description": "API Key 缺失或无效。Missing or invalid API key. The body includes error.message and request_id.",
             "content": {
               "application/json": {
                 "schema": {
@@ -784,7 +784,7 @@
             }
           },
           "401": {
-            "description": "API Key 缺失或无效。Missing or invalid API key. type 为 one_api_error，并带 request_id。",
+            "description": "API Key 缺失或无效。Missing or invalid API key. The body includes error.message and request_id.",
             "content": {
               "application/json": {
                 "schema": {
@@ -856,7 +856,7 @@
             }
           },
           "401": {
-            "description": "API Key 缺失或无效。Missing or invalid API key. type 为 one_api_error，并带 request_id。",
+            "description": "API Key 缺失或无效。Missing or invalid API key. The body includes error.message and request_id.",
             "content": {
               "application/json": {
                 "schema": {
@@ -951,7 +951,7 @@
             }
           },
           "401": {
-            "description": "API Key 缺失或无效。Missing or invalid API key. type 为 one_api_error，并带 request_id。",
+            "description": "API Key 缺失或无效。Missing or invalid API key. The body includes error.message and request_id.",
             "content": {
               "application/json": {
                 "schema": {
@@ -994,7 +994,7 @@
             }
           },
           "401": {
-            "description": "API Key 缺失或无效。Missing or invalid API key. type 为 one_api_error，并带 request_id。",
+            "description": "API Key 缺失或无效。Missing or invalid API key. The body includes error.message and request_id.",
             "content": {
               "application/json": {
                 "schema": {
@@ -1066,7 +1066,7 @@
             }
           },
           "401": {
-            "description": "API Key 缺失或无效。Missing or invalid API key. type 为 one_api_error，并带 request_id。",
+            "description": "API Key 缺失或无效。Missing or invalid API key. The body includes error.message and request_id.",
             "content": {
               "application/json": {
                 "schema": {
@@ -1146,7 +1146,7 @@
             }
           },
           "401": {
-            "description": "API Key 缺失或无效。Missing or invalid API key. type 为 one_api_error，并带 request_id。",
+            "description": "API Key 缺失或无效。Missing or invalid API key. The body includes error.message and request_id.",
             "content": {
               "application/json": {
                 "schema": {
@@ -1229,7 +1229,7 @@
             }
           },
           "401": {
-            "description": "API Key 缺失或无效。Missing or invalid API key. type 为 one_api_error，并带 request_id。",
+            "description": "API Key 缺失或无效。Missing or invalid API key. The body includes error.message and request_id.",
             "content": {
               "application/json": {
                 "schema": {
@@ -1312,7 +1312,7 @@
             }
           },
           "401": {
-            "description": "API Key 缺失或无效。Missing or invalid API key. type 为 one_api_error，并带 request_id。",
+            "description": "API Key 缺失或无效。Missing or invalid API key. The body includes error.message and request_id.",
             "content": {
               "application/json": {
                 "schema": {
@@ -1385,7 +1385,7 @@
             }
           },
           "401": {
-            "description": "API Key 缺失或无效。Missing or invalid API key. type 为 one_api_error，并带 request_id。",
+            "description": "API Key 缺失或无效。Missing or invalid API key. The body includes error.message and request_id.",
             "content": {
               "application/json": {
                 "schema": {
@@ -1456,7 +1456,7 @@
             }
           },
           "401": {
-            "description": "API Key 缺失或无效。Missing or invalid API key. type 为 one_api_error，并带 request_id。",
+            "description": "API Key 缺失或无效。Missing or invalid API key. The body includes error.message and request_id.",
             "content": {
               "application/json": {
                 "schema": {
@@ -1538,7 +1538,7 @@
             }
           },
           "401": {
-            "description": "API Key 缺失或无效。Missing or invalid API key. type 为 one_api_error，并带 request_id。",
+            "description": "API Key 缺失或无效。Missing or invalid API key. The body includes error.message and request_id.",
             "content": {
               "application/json": {
                 "schema": {
@@ -1619,7 +1619,7 @@
             }
           },
           "401": {
-            "description": "API Key 缺失或无效。Missing or invalid API key. type 为 one_api_error，并带 request_id。",
+            "description": "API Key 缺失或无效。Missing or invalid API key. The body includes error.message and request_id.",
             "content": {
               "application/json": {
                 "schema": {
@@ -1692,7 +1692,7 @@
             }
           },
           "401": {
-            "description": "API Key 缺失或无效。Missing or invalid API key. type 为 one_api_error，并带 request_id。",
+            "description": "API Key 缺失或无效。Missing or invalid API key. The body includes error.message and request_id.",
             "content": {
               "application/json": {
                 "schema": {
@@ -1765,7 +1765,7 @@
             }
           },
           "401": {
-            "description": "API Key 缺失或无效。Missing or invalid API key. type 为 one_api_error，并带 request_id。",
+            "description": "API Key 缺失或无效。Missing or invalid API key. The body includes error.message and request_id.",
             "content": {
               "application/json": {
                 "schema": {
@@ -1847,7 +1847,7 @@
             }
           },
           "401": {
-            "description": "API Key 缺失或无效。Missing or invalid API key. type 为 one_api_error，并带 request_id。",
+            "description": "API Key 缺失或无效。Missing or invalid API key. The body includes error.message and request_id.",
             "content": {
               "application/json": {
                 "schema": {
@@ -1970,7 +1970,7 @@
             }
           },
           "401": {
-            "description": "API Key 缺失或无效。Missing or invalid API key. type 为 one_api_error，并带 request_id。",
+            "description": "API Key 缺失或无效。Missing or invalid API key. The body includes error.message and request_id.",
             "content": {
               "application/json": {
                 "schema": {
@@ -2067,7 +2067,7 @@
             }
           },
           "401": {
-            "description": "API Key 缺失或无效。Missing or invalid API key. type 为 one_api_error，并带 request_id。",
+            "description": "API Key 缺失或无效。Missing or invalid API key. The body includes error.message and request_id.",
             "content": {
               "application/json": {
                 "schema": {
@@ -2097,7 +2097,7 @@
             }
           },
           "502": {
-            "description": "upstream_submit_failed。",
+            "description": "服务未接受这次提交。The service did not accept this submit.",
             "content": {
               "application/json": {
                 "schema": {
@@ -2200,7 +2200,7 @@
             }
           },
           "401": {
-            "description": "API Key 缺失或无效。Missing or invalid API key. type 为 one_api_error，并带 request_id。",
+            "description": "API Key 缺失或无效。Missing or invalid API key. The body includes error.message and request_id.",
             "content": {
               "application/json": {
                 "schema": {
@@ -2273,7 +2273,7 @@
             }
           },
           "401": {
-            "description": "API Key 缺失或无效。Missing or invalid API key. type 为 one_api_error，并带 request_id。",
+            "description": "API Key 缺失或无效。Missing or invalid API key. The body includes error.message and request_id.",
             "content": {
               "application/json": {
                 "schema": {
@@ -2317,7 +2317,7 @@
     },
     "/api/v3/contents/generations/tasks": {
       "post": {
-        "operationId": "createArkVideoTask",
+        "operationId": "createVideoTaskV3",
         "summary": "创建视频任务（v3） · Create video task (v3)",
         "description": "与 POST /v1/video/generations 相同的 JSON。创建响应用 id，不是 task_id。",
         "tags": [
@@ -2351,7 +2351,7 @@
             }
           },
           "401": {
-            "description": "API Key 缺失或无效。Missing or invalid API key. type 为 one_api_error，并带 request_id。",
+            "description": "API Key 缺失或无效。Missing or invalid API key. The body includes error.message and request_id.",
             "content": {
               "application/json": {
                 "schema": {
@@ -2393,7 +2393,7 @@
         }
       },
       "get": {
-        "operationId": "listArkVideoTasks",
+        "operationId": "listVideoTasksV3",
         "summary": "列出 v3 视频任务 · List v3 video tasks",
         "description": "TODO: 查询参数名未在公开示例中锁定。",
         "tags": [
@@ -2422,7 +2422,7 @@
             }
           },
           "401": {
-            "description": "API Key 缺失或无效。Missing or invalid API key. type 为 one_api_error，并带 request_id。",
+            "description": "API Key 缺失或无效。Missing or invalid API key. The body includes error.message and request_id.",
             "content": {
               "application/json": {
                 "schema": {
@@ -2456,7 +2456,7 @@
     },
     "/api/v3/contents/generations/tasks/{task_id}": {
       "get": {
-        "operationId": "getArkVideoTask",
+        "operationId": "getVideoTaskV3",
         "summary": "查询 v3 视频任务 · Get v3 video task",
         "description": "TODO: 查询体字段除状态字符串外未逐项锁定。终态仍是 succeeded、failed、cancelled、timeout。",
         "tags": [
@@ -2485,7 +2485,7 @@
             }
           },
           "401": {
-            "description": "API Key 缺失或无效。Missing or invalid API key. type 为 one_api_error，并带 request_id。",
+            "description": "API Key 缺失或无效。Missing or invalid API key. The body includes error.message and request_id.",
             "content": {
               "application/json": {
                 "schema": {
@@ -2528,7 +2528,7 @@
         ]
       },
       "delete": {
-        "operationId": "cancelArkVideoTask",
+        "operationId": "cancelVideoTaskV3",
         "summary": "取消 v3 视频任务 · Cancel v3 video task",
         "description": "与 /v1/video 的取消对应。TODO: 未确认取消时的状态码以真实响应为准。",
         "tags": [
@@ -2557,7 +2557,7 @@
             }
           },
           "401": {
-            "description": "API Key 缺失或无效。Missing or invalid API key. type 为 one_api_error，并带 request_id。",
+            "description": "API Key 缺失或无效。Missing or invalid API key. The body includes error.message and request_id.",
             "content": {
               "application/json": {
                 "schema": {
@@ -2602,7 +2602,7 @@
     },
     "/api/v3/contents/generations/tasks/{task_id}/content": {
       "get": {
-        "operationId": "getArkVideoContent",
+        "operationId": "getVideoContentV3",
         "summary": "下载 v3 视频 · Download v3 video",
         "description": "需要 API Key。",
         "tags": [
@@ -2631,7 +2631,7 @@
             }
           },
           "401": {
-            "description": "API Key 缺失或无效。Missing or invalid API key. type 为 one_api_error，并带 request_id。",
+            "description": "API Key 缺失或无效。Missing or invalid API key. The body includes error.message and request_id.",
             "content": {
               "application/json": {
                 "schema": {
@@ -2676,7 +2676,7 @@
     },
     "/api/v3/contents/generations/tasks/{task_id}/last-frame": {
       "get": {
-        "operationId": "getArkVideoLastFrame",
+        "operationId": "getVideoLastFrameV3",
         "summary": "下载 v3 尾帧 · Download v3 last frame",
         "description": "创建时请求了尾帧才有内容。",
         "tags": [
@@ -2705,7 +2705,7 @@
             }
           },
           "401": {
-            "description": "API Key 缺失或无效。Missing or invalid API key. type 为 one_api_error，并带 request_id。",
+            "description": "API Key 缺失或无效。Missing or invalid API key. The body includes error.message and request_id.",
             "content": {
               "application/json": {
                 "schema": {
@@ -2778,7 +2778,7 @@
             }
           },
           "401": {
-            "description": "API Key 缺失或无效。Missing or invalid API key. type 为 one_api_error，并带 request_id。",
+            "description": "API Key 缺失或无效。Missing or invalid API key. The body includes error.message and request_id.",
             "content": {
               "application/json": {
                 "schema": {
@@ -2824,7 +2824,7 @@
       "post": {
         "operationId": "createEngineEmbedding",
         "summary": "创建嵌入（旧路径） · Create embedding (legacy)",
-        "description": "与 /v1/embeddings 同一条中继。新接入把模型 ID 放在 JSON 里。",
+        "description": "与 /v1/embeddings 调用同一套嵌入接口。新接入把模型 ID 放在 JSON 里。",
         "tags": [
           "embeddings"
         ],
@@ -2850,7 +2850,7 @@
             }
           },
           "401": {
-            "description": "API Key 缺失或无效。Missing or invalid API key. type 为 one_api_error，并带 request_id。",
+            "description": "API Key 缺失或无效。Missing or invalid API key. The body includes error.message and request_id.",
             "content": {
               "application/json": {
                 "schema": {
@@ -2933,7 +2933,7 @@
             }
           },
           "401": {
-            "description": "API Key 缺失或无效。Missing or invalid API key. type 为 one_api_error，并带 request_id。",
+            "description": "API Key 缺失或无效。Missing or invalid API key. The body includes error.message and request_id.",
             "content": {
               "application/json": {
                 "schema": {
@@ -3033,7 +3033,7 @@
             }
           },
           "401": {
-            "description": "API Key 缺失或无效。Missing or invalid API key. type 为 one_api_error，并带 request_id。",
+            "description": "API Key 缺失或无效。Missing or invalid API key. The body includes error.message and request_id.",
             "content": {
               "application/json": {
                 "schema": {
@@ -3118,7 +3118,7 @@
             }
           },
           "401": {
-            "description": "API Key 缺失或无效。Missing or invalid API key. type 为 one_api_error，并带 request_id。",
+            "description": "API Key 缺失或无效。Missing or invalid API key. The body includes error.message and request_id.",
             "content": {
               "application/json": {
                 "schema": {
@@ -3208,7 +3208,7 @@
             }
           },
           "401": {
-            "description": "API Key 缺失或无效。Missing or invalid API key. type 为 one_api_error，并带 request_id。",
+            "description": "API Key 缺失或无效。Missing or invalid API key. The body includes error.message and request_id.",
             "content": {
               "application/json": {
                 "schema": {
@@ -3312,7 +3312,7 @@
             }
           },
           "401": {
-            "description": "API Key 缺失或无效。Missing or invalid API key. type 为 one_api_error，并带 request_id。",
+            "description": "API Key 缺失或无效。Missing or invalid API key. The body includes error.message and request_id.",
             "content": {
               "application/json": {
                 "schema": {
@@ -3412,7 +3412,7 @@
             }
           },
           "401": {
-            "description": "API Key 缺失或无效。Missing or invalid API key. type 为 one_api_error，并带 request_id。",
+            "description": "API Key 缺失或无效。Missing or invalid API key. The body includes error.message and request_id.",
             "content": {
               "application/json": {
                 "schema": {
@@ -3490,7 +3490,7 @@
             }
           },
           "401": {
-            "description": "API Key 缺失或无效。Missing or invalid API key. type 为 one_api_error，并带 request_id。",
+            "description": "API Key 缺失或无效。Missing or invalid API key. The body includes error.message and request_id.",
             "content": {
               "application/json": {
                 "schema": {
@@ -3597,7 +3597,7 @@
             }
           },
           "401": {
-            "description": "API Key 缺失或无效。Missing or invalid API key. type 为 one_api_error，并带 request_id。",
+            "description": "API Key 缺失或无效。Missing or invalid API key. The body includes error.message and request_id.",
             "content": {
               "application/json": {
                 "schema": {
@@ -3682,7 +3682,7 @@
             }
           },
           "401": {
-            "description": "API Key 缺失或无效。Missing or invalid API key. type 为 one_api_error，并带 request_id。",
+            "description": "API Key 缺失或无效。Missing or invalid API key. The body includes error.message and request_id.",
             "content": {
               "application/json": {
                 "schema": {
@@ -3789,7 +3789,7 @@
             }
           },
           "401": {
-            "description": "API Key 缺失或无效。Missing or invalid API key. type 为 one_api_error，并带 request_id。",
+            "description": "API Key 缺失或无效。Missing or invalid API key. The body includes error.message and request_id.",
             "content": {
               "application/json": {
                 "schema": {
@@ -3880,7 +3880,7 @@
             }
           },
           "401": {
-            "description": "API Key 缺失或无效。Missing or invalid API key. type 为 one_api_error，并带 request_id。",
+            "description": "API Key 缺失或无效。Missing or invalid API key. The body includes error.message and request_id.",
             "content": {
               "application/json": {
                 "schema": {
@@ -3943,7 +3943,7 @@
             }
           },
           "401": {
-            "description": "API Key 缺失或无效。Missing or invalid API key. type 为 one_api_error，并带 request_id。",
+            "description": "API Key 缺失或无效。Missing or invalid API key. The body includes error.message and request_id.",
             "content": {
               "application/json": {
                 "schema": {
@@ -4006,7 +4006,7 @@
             }
           },
           "401": {
-            "description": "API Key 缺失或无效。Missing or invalid API key. type 为 one_api_error，并带 request_id。",
+            "description": "API Key 缺失或无效。Missing or invalid API key. The body includes error.message and request_id.",
             "content": {
               "application/json": {
                 "schema": {
@@ -4065,7 +4065,7 @@
           },
           "type": {
             "type": "string",
-            "description": "令牌失败时为 one_api_error。转发失败时为 upstream_error。平台参数错误时见各接口的 error.code。"
+            "description": "标识 XHCY 的错误类别。令牌校验失败时通常没有 code，并带有顶层 request_id。服务未能完成调用时，以 HTTP 状态码和 request_id 为准。平台参数错误的 code 见各接口。Identifies an XHCY error class. Token failures usually omit code and include a top-level request_id. When the service cannot complete the call, use the HTTP status and request_id. Parameter errors use the code named on that operation."
           },
           "param": {
             "type": "string"
@@ -4097,7 +4097,7 @@
           },
           "request_id": {
             "type": "string",
-            "description": "令牌校验失败时出现。TODO: 并非每个转发错误都带这个顶层字段。"
+            "description": "令牌校验失败时出现。TODO: 并非每个服务错误都带这个顶层字段。"
           }
         }
       },
@@ -4948,7 +4948,7 @@
           },
           "owned_by": {
             "type": "string",
-            "description": "归属字符串。不要用它判断线路。"
+            "description": "归属字符串。不要用它选择模型。"
           },
           "root": {
             "type": "string"

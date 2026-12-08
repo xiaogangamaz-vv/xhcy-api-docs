@@ -46,5 +46,5 @@ The custom domain `docs.xhcyai.org` is attached in the Mintlify dashboard. Do no
 ## What not to document here
 
 - Prices, plans, or pricing tables. Link to `https://ai.xhcyai.org`.
-- Secrets, upstream provider names, or channel routing.
+- Secrets or internal systems.
 - The commercial site's existing `/docs` page. This repository is a separate portal.

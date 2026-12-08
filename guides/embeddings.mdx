@@ -33,7 +33,7 @@ curl https://ai.xhcyai.org/v1/embeddings \
 
 响应里 `data[].embedding` 是向量，`data[].index` 对应输入顺序。`object` 为 `list`，`data[].object` 为 `embedding`。`usage` 只计 token，不含价格。
 
-旧路径 `POST /v1/engines/{model}/embeddings` 仍会进入同一条中继。新接入用 `/v1/embeddings`，并把模型 ID 放在 JSON 里。
+旧路径 `POST /v1/engines/{model}/embeddings` 仍调用同一套嵌入接口。新接入用 `/v1/embeddings`，并把模型 ID 放在 JSON 里。
 
 {/* TODO: 单次条数上限、维度表和超长输入是截断还是 400，公开协议没有给出。以这把 Key 的实际响应为准。 */}
 
